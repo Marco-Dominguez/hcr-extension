@@ -138,7 +138,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Constructor primario implícito: `Foo(...)` sin `constructor` explícito no tiene bloque propio (cuenta como uso del tipo, no como llamada).
 - [ ] Lambdas con `it` (`items.sumOf { it.lineTotal() }`) solo se resuelven si el nombre del método es único.
 - [ ] Funciones de extensión con el mismo nombre en varios tipos receptor; DSLs con receptor implícito (`apply {}`, `with(x) {}`).
-- [ ] Interfaz → implementación: `inventory.reserve()` apunta a `Inventory.reserve`, no a cada clase que la implementa.
+- [x] Interfaz → implementación: `inventory.reserve()` apunta a `Inventory.reserve` y a cada clase que la implementa.
 
 ### Swift
 - [ ] Trailing closures y `$0`/`$1` solo resuelven nombres únicos; `.metodo` implícito (`.pending`) no se sigue.
@@ -148,7 +148,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### Rust
 - [ ] Macros (`vec!`, `println!`, macros propias) no se expanden; llamadas dentro de macros declarativas pueden perderse.
 - [ ] Genéricos con bounds (`fn f<T: Inventory>(x: T)`) y `impl Trait` en retornos: el receptor se toma del primer identificador.
-- [ ] Trait objects (`dyn Inventory`): la llamada apunta al método del trait, no a cada `impl Trait for Tipo`.
+- [x] Trait objects (`dyn Inventory`): la llamada apunta al método del trait y a cada `impl Trait for Tipo`.
 - [ ] Inferencia de tipos de `let` sin anotación solo funciona con `Tipo::new(...)` / `Tipo { … }`; closures y `?` encadenados pierden el tipo.
 - [ ] `use` con alias y módulos en archivos separados (`mod x;`) no se resuelven como rutas.
 

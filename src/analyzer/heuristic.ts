@@ -140,6 +140,11 @@ export class SymbolIndex {
     const t = this.type(typeName);
     if (!t) return [];
     const own = t.methods.get(method);
+    // método declarado en una interfaz/trait/protocolo: también sus implementaciones
+    if (own?.length && t.node.kind === 'interface') {
+      const impl = (this.implementors.get(typeName) ?? []).flatMap((sub) => this.type(sub)?.methods.get(method) ?? []);
+      return [...own, ...impl.filter((id) => !own.includes(id))];
+    }
     if (own?.length) return own;
     for (const b of t.bases) {
       const r = this.findMethod(b, method, seen);

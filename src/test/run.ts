@@ -156,6 +156,7 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'MemoryInventory::reserve', 'MemoryInventory::getProduct', 'call');
     expectEdge(g, 'OrderService::calculateOrderTotal', 'OrderItem::lineTotal', 'call');
     expectEdge(g, 'OrderService::reserveOrderStock', 'Inventory::reserve', 'call');
+    expectEdge(g, 'OrderService::reserveOrderStock', 'MemoryInventory::reserve', 'call');
     expectEdge(g, 'OrderService::processOrder', 'OrderService::calculateOrderTotal', 'call');
     expectEdge(g, 'OrderService::processOrder', 'OrderService::reserveOrderStock', 'call');
     expectEdge(g, 'OrderService::create', 'MemoryInventory::constructor', 'call');
@@ -171,6 +172,7 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.getProduct', 'call');
     expectEdge(g, 'OrderService.calculateOrderTotal', 'OrderItem.lineTotal', 'call');
     expectEdge(g, 'OrderService.reserveOrderStock', 'Inventory.reserve', 'call');
+    expectEdge(g, 'OrderService.reserveOrderStock', 'MemoryInventory.reserve', 'call');
     expectEdge(g, 'OrderService.processOrder', 'OrderService.calculateOrderTotal', 'call');
     expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
     expectEdge(g, 'main', 'OrderService.create', 'call');
@@ -191,6 +193,7 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.get_product', 'call');
     expectEdge(g, 'OrderService.calculate_order_total', 'OrderItem.line_total', 'call');
     expectEdge(g, 'OrderService.reserve_order_stock', 'Inventory.reserve', 'call');
+    expectEdge(g, 'OrderService.reserve_order_stock', 'MemoryInventory.reserve', 'call');
     expectEdge(g, 'OrderService.process_order', 'OrderService.reserve_order_stock', 'call');
     expectEdge(g, 'main', 'MemoryInventory.new', 'call');
     expectEdge(g, 'main', 'OrderService.new', 'call');
