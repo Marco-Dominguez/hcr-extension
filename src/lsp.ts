@@ -36,6 +36,56 @@ function namePosition(doc: vscode.TextDocument, node: CodeNode): vscode.Position
   return undefined;
 }
 
+// --- caché por archivo y versión del documento ---------------------------------------------
+// Una entrada vale mientras no cambie ni el archivo consultado ni ninguno de los archivos a los que apunta.
+
+interface CallTarget {
+  file: string;
+  line: number;
+  fromLine?: number;
+  count: number;
+}
+const callCache = new Map<string, { files: Set<string>; calls: CallTarget[] }>();
+let watching = false;
+
+function watchChanges() {
+  if (watching) return;
+  watching = true;
+  vscode.workspace.onDidChangeTextDocument((e) => {
+    if (!e.contentChanges.length) return;
+    const f = e.document.uri.fsPath;
+    for (const [k, v] of callCache) if (v.files.has(f)) callCache.delete(k);
+  });
+}
+
+async function outgoingCalls(doc: vscode.TextDocument, pos: vscode.Position): Promise<CallTarget[] | undefined> {
+  watchChanges();
+  const key = `${doc.uri.toString()}|${doc.version}|${pos.line}:${pos.character}`;
+  const hit = callCache.get(key);
+  if (hit) return hit.calls;
+  let items: vscode.CallHierarchyItem[] | undefined;
+  try {
+    items = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>('vscode.prepareCallHierarchy', doc.uri, pos);
+  } catch {
+    items = undefined;
+  }
+  // sin respuesta no se guarda: la extensión puede estar indexando todavía
+  if (!items?.length) return undefined;
+  let outgoing: vscode.CallHierarchyOutgoingCall[] | undefined;
+  try {
+    outgoing = await vscode.commands.executeCommand<vscode.CallHierarchyOutgoingCall[]>('vscode.provideOutgoingCalls', items[0]);
+  } catch {
+    outgoing = undefined;
+  }
+  if (!outgoing) return undefined;
+  const calls: CallTarget[] = outgoing
+    .filter((c) => c.to.uri.scheme === 'file')
+    .map((c) => ({ file: c.to.uri.fsPath, line: c.to.selectionRange.start.line, fromLine: c.fromRanges[0]?.start.line, count: c.fromRanges.length || 1 }));
+  if (callCache.size > 5000) callCache.clear();
+  callCache.set(key, { files: new Set([doc.uri.fsPath, ...calls.map((c) => c.file)]), calls });
+  return calls;
+}
+
 /** Nodo de flujo más interno que contiene la línea dada de un archivo. */
 function nodeAt(byFile: Map<string, CodeNode[]>, file: string, line: number): CodeNode | undefined {
   const list = byFile.get(file);
@@ -109,28 +159,15 @@ export async function refineWithCallHierarchy(
     const pos = namePosition(doc, node);
     if (!pos) continue;
     result.queried++;
-    let items: vscode.CallHierarchyItem[] | undefined;
-    try {
-      items = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>('vscode.prepareCallHierarchy', doc.uri, pos);
-    } catch {
-      items = undefined;
-    }
-    if (!items?.length) continue;
-    let outgoing: vscode.CallHierarchyOutgoingCall[] | undefined;
-    try {
-      outgoing = await vscode.commands.executeCommand<vscode.CallHierarchyOutgoingCall[]>('vscode.provideOutgoingCalls', items[0]);
-    } catch {
-      outgoing = undefined;
-    }
+    const outgoing = await outgoingCalls(doc, pos);
     if (!outgoing) continue;
     const edges: CodeEdge[] = [];
     for (const call of outgoing) {
-      if (call.to.uri.scheme !== 'file') continue;
-      const target = nodeAt(byFile, fileKey(call.to.uri.fsPath), call.to.selectionRange.start.line);
+      const target = nodeAt(byFile, fileKey(call.file), call.line);
       if (!target || target.id === node.id) continue;
       const prev = edges.find((e) => e.to === target.id);
-      if (prev) prev.count += call.fromRanges.length || 1;
-      else edges.push({ from: node.id, to: target.id, kind: 'call', count: call.fromRanges.length || 1, line: call.fromRanges[0]?.start.line, exact: true });
+      if (prev) prev.count += call.count;
+      else edges.push({ from: node.id, to: target.id, kind: 'call', count: call.count, line: call.fromLine, exact: true });
     }
     exactEdges.set(node.id, edges);
   }

@@ -69,7 +69,7 @@ Dart/Flutter, C# Dev Kit, Pylance), y otras extensiones pueden pedirle esa infor
 - [x] Respaldo: si no hay extensión del lenguaje (o aún está indexando), usar el analizador heurístico actual.
 - [x] Indicar en la vista qué modo se usó (exacto o aproximado) y quitar «· aprox.» de las aristas exactas.
 - [x] Mostrar progreso y permitir cancelar en carpetas grandes (es una consulta por llamada).
-- [ ] Guardar en caché los resultados por archivo y versión del documento.
+- [x] Guardar en caché los resultados por archivo y versión del documento.
 
 Limitación conocida: no sirve para código pegado (no está en un proyecto), ahí seguirá el modo aproximado.
 
