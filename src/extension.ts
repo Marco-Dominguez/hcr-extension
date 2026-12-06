@@ -7,7 +7,7 @@ import { initStatusBar } from './statusBar';
 import { DEPS_EXTENSIONS } from './dependencies';
 
 function supportedNames(): string {
-  const names = [...LANGUAGE_IDS.map((l) => LANGUAGES[l].name), ...Object.values(COMPONENT_EXTENSIONS)];
+  const names = [...new Set([...LANGUAGE_IDS.map((l) => LANGUAGES[l].name), ...Object.values(COMPONENT_EXTENSIONS)])];
   return names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
 }
 

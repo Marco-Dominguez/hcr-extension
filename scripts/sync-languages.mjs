@@ -15,7 +15,7 @@ const before = fs.readFileSync(pkgPath, 'utf8');
 const pkg = JSON.parse(before);
 
 const exts = [...Object.values(langs.languages).flatMap((l) => l.extensions), ...Object.keys(langs.components)];
-const names = [...Object.values(langs.languages).map((l) => l.name), ...Object.values(langs.components)];
+const names = [...new Set([...Object.values(langs.languages).map((l) => l.name), ...Object.values(langs.components)])];
 const extRe = `resourceExtname =~ /^\\.(${exts.join('|')})$/`;
 
 pkg.contributes.customEditors[0].selector = exts.map((e) => ({ filenamePattern: `*.${e}` }));

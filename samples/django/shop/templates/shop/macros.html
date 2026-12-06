@@ -1,0 +1,5 @@
+{% macro line(order) %}
+  <li>{{ order.id }} - {{ price(order.total) }}</li>
+{% endmacro %}
+
+{% macro price(value) %}{{ value|money }}{% endmacro %}

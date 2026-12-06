@@ -4,7 +4,7 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala** y **C / C++**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); páginas **HTML** (`.html`); scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
+Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala** y **C / C++**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); páginas **HTML** (`.html`); plantillas **Razor / Blazor**, **Blade**, **Jinja / Django** y **Twig**; scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
 La lista completa de extensiones está en `src/languages.json` (en el repositorio).
 
 ## Uso
@@ -54,6 +54,17 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
   (`onclick`, `onsubmit`…), Alpine.js (`@click`, `x-on:`, `x-data`, `x-init`…) y htmx (`hx-on:`), y hacia el código de nivel superior de sus
   `<script>`. Los `<script>` en línea se analizan como JavaScript con las líneas del .html, y los `<script src>` locales se cargan solos
   (`/js/x.js` desde la raíz del workspace; los de CDN se ignoran). En la vista de la página, de esos scripts solo se muestra lo que usa.
+- **Plantillas de servidor**: cada vista es un bloque «▶ vista» enlazado en las dos direcciones (el método que la muestra la llama, y ella
+  llama a lo que usa). Se ven completas al visualizar la carpeta del proyecto (los controladores y modelos están en otros archivos).
+  - **Razor / Blazor** (`.cshtml`, `.razor`): `return View()` / `PartialView("x")` → `Views/Controlador/Acción.cshtml` (o `Shared`), view components
+    → `Components/X/Default.cshtml`; desde la vista: `@Model.Metodo()` (tipo de `@model`), `@inject`, `asp-action` / `asp-controller`,
+    `Url.Action`, `Html.ActionLink`, `asp-page-handler`, `<partial>`, `Html.PartialAsync`, `Component.InvokeAsync`, `<vc:x>`. En Blazor, el C# de
+    `@code { }` se analiza como la clase del componente, con `@onclick="Metodo"`, expresiones y componentes hijos `<Contador />`.
+  - **Blade** (`.blade.php`): `view('orders.index')` → la vista; `@include`, `@extends`, `@component`, `<x-componente>`, `route('nombre')` →
+    la acción de `routes/*.php` (`->name()` y `Route::resource`), `action([X::class, 'm'])`, `$obj->metodo()` (si el nombre es único).
+  - **Jinja / Django** (`.jinja`, `.j2`, y `.html` con `{% … %}`) y **Twig** (`.twig`): `render()`, `render_template()`, `template_name`,
+    `$this->render()` → la vista; `{% extends/include/import %}`, macros (bloques propios), `{% url 'x' %}` → `urls.py`, `url_for('x')` → la
+    función de Flask, `path('x')` → la ruta de Symfony, filtros y tags propios (`@register.filter`, `template_filter`, `TwigFilter`).
 - **React** (y Preact, Solid, Next.js…): los componentes son funciones o clases de `.tsx` / `.jsx`; `<Hijo />` se dibuja como una llamada.
 - **Angular**: la plantilla de cada componente (`template:` en línea o el `.html` de `templateUrl`, que se carga solo) es un bloque
   «Componente · template» con flechas hacia los métodos de la clase que usa (`(click)`, `[prop]`, `{{ }}`, `*ngIf`, `@if`, `@for`, `@let`…),

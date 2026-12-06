@@ -1,0 +1,22 @@
+@page "/counter"
+
+<h1>Contador: @count</h1>
+<button @onclick="Increment">+1</button>
+<button @onclick="() => Reset(0)">Reiniciar</button>
+<CounterLabel Value="@Format(count)" />
+
+@code {
+    private int count;
+
+    private void Increment()
+    {
+        count++;
+        Log();
+    }
+
+    private void Reset(int value) { count = value; }
+
+    private string Format(int value) { return value.ToString(); }
+
+    private void Log() { }
+}

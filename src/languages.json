@@ -223,6 +223,12 @@
     "vue": "Vue",
     "svelte": "Svelte",
     "astro": "Astro",
-    "html": "HTML"
+    "html": "HTML",
+    "cshtml": "Razor",
+    "razor": "Blazor",
+    "jinja": "Jinja",
+    "jinja2": "Jinja",
+    "j2": "Jinja",
+    "twig": "Twig"
   }
 }

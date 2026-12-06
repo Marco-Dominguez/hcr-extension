@@ -1,0 +1,10 @@
+{% extends "shop/base.html" %}
+{% load money %}
+{% import "shop/macros.html" as m %}
+{% block content %}
+  <p>Total: {{ order.total|money }}</p>
+  {% cart_badge 3 %}
+  <ul>{{ m.line(order) }}</ul>
+  <a href="{% url 'checkout' %}">Pagar</a>
+  <a href="{% url 'shop:orders' %}">Pedidos</a>
+{% endblock %}

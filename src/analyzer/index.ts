@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { HTML_RE, addAngularTemplates, angularTemplatePaths } from './angular';
+import { Engine, addServerTemplates, razorCSharp, templateEngineOf } from './serverTemplates';
 import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
@@ -101,11 +102,20 @@ export function analyze(files: SourceFile[]): CodeGraph {
     groups.set(key, list);
   };
   const htmlFiles: SourceFile[] = [];
+  const serverTemplates: Array<{ file: SourceFile; engine: Engine }> = [];
   const ngTemplates = files.some((f) => HTML_RE.test(f.path)) ? angularTemplatePaths(files) : new Set<string>();
   for (const f of files) {
     // .html: plantilla de un componente de Angular (templateUrl); si no, una página (abajo, como componente)
     if (HTML_RE.test(f.path) && (!frameworkOf(f.path) || ngTemplates.has(path.resolve(f.path).toLowerCase()))) {
       htmlFiles.push(f);
+      continue;
+    }
+    // plantillas de servidor (Razor, Blade, Jinja/Django, Twig): el C# de @code va al analizador de C#
+    const engine = templateEngineOf(f.path, f.text);
+    if (engine) {
+      serverTemplates.push({ file: f, engine });
+      const cs = engine === 'razor' ? razorCSharp(f) : undefined;
+      if (cs) push('csharp', cs);
       continue;
     }
     // Vue / Svelte / Astro: el script va al analizador de TS; el template se añade después
@@ -185,6 +195,13 @@ export function analyze(files: SourceFile[]): CodeGraph {
       addAngularTemplates(result, groups.get('typescript')!, htmlFiles);
     } catch (e) {
       warnings.push(`Error analizando plantillas de Angular: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  if (serverTemplates.length) {
+    try {
+      addServerTemplates(result, serverTemplates, files);
+    } catch (e) {
+      warnings.push(`Error analizando plantillas de servidor: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (components.length) {

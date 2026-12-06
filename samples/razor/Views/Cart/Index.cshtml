@@ -1,0 +1,13 @@
+@model Shop.Models.CartViewModel
+@inject Shop.Services.ICartService Cart
+
+<h1>Carrito</h1>
+@if (!Model.IsEmpty())
+{
+    <p>Total: @Model.Total() @Cart.Currency()</p>
+    <form asp-action="Checkout" method="post">
+        <button type="submit">Pagar</button>
+    </form>
+}
+<partial name="_Summary" />
+@await Component.InvokeAsync("MiniCart")
