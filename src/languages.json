@@ -305,6 +305,15 @@
       "vscodeIds": [
         "perl"
       ]
+    },
+    "zig": {
+      "name": "Zig",
+      "extensions": [
+        "zig"
+      ],
+      "vscodeIds": [
+        "zig"
+      ]
     }
   },
   "components": {

@@ -34,6 +34,7 @@ import { analyzeSwift } from './swiftAnalyzer';
 import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } from './sfc';
 import { analyzeTypeScript } from './tsAnalyzer';
 import { analyzeVb } from './vbAnalyzer';
+import { analyzeZig } from './zigAnalyzer';
 
 export * from './model';
 export { angularTemplateFiles } from './angular';
@@ -68,6 +69,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   haskell: analyzeHaskell,
   erlang: analyzeErlang,
   perl: analyzePerl,
+  zig: analyzeZig,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

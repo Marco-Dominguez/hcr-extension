@@ -256,7 +256,8 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
         }
       }
       const found = resolveCall(idx, ctx, site);
-      for (const r of found) g.edge(owner.id, r.id, r.kind, line(site.pos));
+      // `x().init()` dentro de `init`: un receptor opaco no es recursión
+      for (const r of found) if (!(site.opaqueReceiver && r.id === owner.id)) g.edge(owner.id, r.id, r.kind, line(site.pos));
       // receptor desconocido con varios candidatos: si son un método de interfaz y sus implementaciones, a todos
       if (!found.length && site.chain.length === 1 && !b.self.includes(site.chain[0]) && !locals.has(site.chain[0]) && !typeOf(site.chain[0])) {
         const cands = idx.methodsNamed(site.name);
@@ -268,6 +269,9 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
       }
     };
     for (const site of findCalls(text, start, { newKeyword: !!d.newKeyword })) link(site);
+    // findCalls ignora nombres como `init`/`get`/`set` (palabras clave en otros lenguajes); con receptor sí son llamadas
+    for (const x of text.matchAll(/(?<![\w.)\]])([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*\.\s*(init|get|set|select|default)\s*\(/g))
+      link({ chain: x[1].split(/\s*\.\s*/), name: x[2], isNew: false, pos: start + (x.index ?? 0) });
     for (const site of d.extraCalls?.(text, start) ?? []) link(site);
     if (d.bareCalls || d.dottedCalls) {
       const bound = new Set([...(b.fn?.bound ?? []).map(key), ...locals.keys()]);
