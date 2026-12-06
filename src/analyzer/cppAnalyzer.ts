@@ -149,6 +149,8 @@ interface FuncDecl {
   header: string;
   tparams?: Map<string, string | undefined>;
   ns: string;
+  /** macro de pruebas: `TEST(Suite, Name)` */
+  display?: string;
 }
 
 export function analyzeCpp(files: SourceFile[]): CodeGraph {
@@ -245,7 +247,11 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       const bare = owner?.split('::').pop()!.replace(/<[\s\S]*$/, '');
       const isCtor = !!bare && name === bare;
       const tp = new Map([...(cls?.tparams ?? []), ...(tparams ?? [])]);
+      // `TEST(Suite, Name) { … }`, `TEST_CASE("…")`: una macro de pruebas, no una función llamada TEST
+      const srcHeader = ft.src.slice(start, open);
+      const testMacro = !fn.ret && chain.length === 1 && !cls && /^[A-Z][A-Z0-9_]*$/.test(name) ? /\(([\s\S]*)\)\s*$/.exec(srcHeader) : null;
       funcs.push({
+        ...(testMacro ? { display: `${name}(${testMacro[1].replace(/\s+/g, ' ').trim()})` } : {}),
         ns,
         tparams: tp.size ? tp : undefined,
         name,
@@ -416,10 +422,10 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   const retOf = new Map<string, string>();
   for (const f of funcs) {
     const type = f.owner ? (f.ns && idx.types.get(`${f.ns}::${f.owner}`)?.[0]) || idx.type(f.owner, f.ft.file) : undefined;
-    const name = f.isCtor && type ? 'constructor' : f.name;
+    const name = f.isCtor && type ? 'constructor' : f.display ?? f.name;
     const node = g.add(f.ft, {
       name,
-      label: type ? `${type.node.label}::${name}` : f.name,
+      label: type ? `${type.node.label}::${name}` : name,
       kind: f.isCtor && type ? 'constructor' : type ? 'method' : 'function',
       start: f.start,
       end: f.end,
@@ -435,7 +441,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
         ctorsOf.set(type.node.id, [...(ctorsOf.get(type.node.id) ?? []), node.id]);
       }
       else type.methods.set(name, [...(type.methods.get(name) ?? []), node.id]);
-    } else idx.addFunction(node);
+    } else if (!f.display) idx.addFunction(node);
     pending.push({ node, f, type });
   }
 
@@ -761,6 +767,30 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
         const id = group ? pickOverload(group, f.ft, open, locals) : r.id;
         if (id !== node.id || r.kind === 'call') g.edge(node.id, id, r.kind, g.line(f.ft, c.pos));
       }
+    }
+    // funciones pasadas como valor (punteros a función, callbacks, std::function): `std::sort(…, by_price)`,
+    // `b.handler = on_click`, `&notify`, `&Sorter::cmp` -> se llamarán a través del puntero
+    const paramNames = new Set(splitTopLevel(f.params).map((p) => /([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:=[\s\S]*)?$/.exec(p.trim())?.[1] ?? ''));
+    const refRe = /&\s*([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)(?!\s*[\w(.])|([A-Za-z_]\w*)(?=\s*[,);=}\]]|\s*$)/g;
+    let rm: RegExpExecArray | null;
+    while ((rm = refRe.exec(body))) {
+      let k = rm.index - 1;
+      while (k >= 0 && /\s/.test(body[k])) k--;
+      const line = g.line(f.ft, f.bodyStart + rm.index);
+      if (rm[1]) {
+        const ti = idx.type(rm[1], f.ft.file);
+        const ms = ti ? idx.findMethod(rm[1], rm[2]) : [];
+        for (const id of ms.slice(0, 1)) if (id !== node.id) g.edge(node.id, id, 'call', line);
+        continue;
+      }
+      const name = rm[3];
+      if (body[k] === '.' || locals.has(name) || paramNames.has(name) || tvars.has(name)) continue;
+      // tras una palabra (`int on = 0`, `Foo x;`) es una declaración, salvo `return by_price;`
+      if (/\w/.test(body[k] ?? '') && !/\breturn$/.test(body.slice(Math.max(0, k - 6), k + 1))) continue;
+      const fnIds = idx.functions.get(name);
+      if (!fnIds?.length || macroByName.has(name)) continue;
+      const target = fnIds.find((id) => idx.nodes.get(id)?.file === f.ft.file) ?? fnIds[0];
+      if (target !== node.id) g.edge(node.id, target, 'call', line);
     }
     // operadores sobrecargados: `a + b`, `a == b`, `v[i]`, `out << x` con `a`/`x` de un tipo del proyecto
     const typeOfExpr = (expr: string | undefined): string | undefined => {
