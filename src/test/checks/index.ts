@@ -31,6 +31,7 @@ import ruby from './ruby';
 import rust from './rust';
 import scala from './scala';
 import shell from './shell';
+import solidity from './solidity';
 import sql from './sql';
 import svelte from './svelte';
 import swift from './swift';
@@ -39,4 +40,4 @@ import vb from './vb';
 import vue from './vue';
 import zig from './zig';
 
-export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, erlang, fsharp, go, graphql, groovy, haskell, html, java, julia, kotlin, lua, objc, perl, php, powershell, protobuf, python, r, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vb, vue, zig };
+export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, erlang, fsharp, go, graphql, groovy, haskell, html, java, julia, kotlin, lua, objc, perl, php, powershell, protobuf, python, r, razor, ruby, rust, scala, shell, solidity, sql, svelte, swift, typescript, vb, vue, zig };

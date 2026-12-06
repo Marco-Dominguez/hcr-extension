@@ -323,6 +323,15 @@
       "vscodeIds": [
         "julia"
       ]
+    },
+    "solidity": {
+      "name": "Solidity",
+      "extensions": [
+        "sol"
+      ],
+      "vscodeIds": [
+        "solidity"
+      ]
     }
   },
   "components": {

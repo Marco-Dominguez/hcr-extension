@@ -31,6 +31,7 @@ import { analyzeR } from './rAnalyzer';
 import { analyzeRuby } from './rubyAnalyzer';
 import { analyzeRust } from './rustAnalyzer';
 import { analyzeShell } from './shellAnalyzer';
+import { analyzeSolidity } from './solidityAnalyzer';
 import { analyzeSwift } from './swiftAnalyzer';
 import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } from './sfc';
 import { analyzeTypeScript } from './tsAnalyzer';
@@ -72,6 +73,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   perl: analyzePerl,
   zig: analyzeZig,
   julia: analyzeJulia,
+  solidity: analyzeSolidity,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */
