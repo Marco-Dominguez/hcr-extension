@@ -295,6 +295,16 @@
       "vscodeIds": [
         "erlang"
       ]
+    },
+    "perl": {
+      "name": "Perl",
+      "extensions": [
+        "pl",
+        "pm"
+      ],
+      "vscodeIds": [
+        "perl"
+      ]
     }
   },
   "components": {

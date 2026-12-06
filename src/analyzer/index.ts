@@ -18,6 +18,7 @@ import { analyzeKotlin } from './kotlinAnalyzer';
 import { analyzeLua } from './luaAnalyzer';
 import { analyzeObjc, isObjcHeader } from './objcAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
+import { analyzePerl } from './perlAnalyzer';
 import { analyzePhp } from './phpAnalyzer';
 import { analyzePowerShell } from './powershellAnalyzer';
 import { analyzeProtobuf } from './protobufAnalyzer';
@@ -66,6 +67,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   fsharp: analyzeFsharp,
   haskell: analyzeHaskell,
   erlang: analyzeErlang,
+  perl: analyzePerl,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */
