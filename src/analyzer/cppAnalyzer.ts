@@ -346,6 +346,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   // --- funciones definidas
   const pending: Array<{ node: CodeNode; f: FuncDecl; type?: TypeInfo }> = [];
   const defined = new Set<string>();
+  const ctorsOf = new Map<string, string[]>();
   for (const f of funcs) {
     const type = f.owner ? idx.type(f.owner, f.ft.file) : undefined;
     const name = f.isCtor && type ? 'constructor' : f.name;
@@ -362,7 +363,10 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     idx.nodes.set(node.id, node);
     if (type) {
       defined.add(`${type.node.name}::${name}`);
-      if (f.isCtor) type.ctor = type.ctor ?? node.id;
+      if (f.isCtor) {
+        type.ctor = type.ctor ?? node.id;
+        ctorsOf.set(type.node.id, [...(ctorsOf.get(type.node.id) ?? []), node.id]);
+      }
       else type.methods.set(name, [...(type.methods.get(name) ?? []), node.id]);
     } else idx.addFunction(node);
     pending.push({ node, f, type });
@@ -453,6 +457,77 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     }
   for (const mt of mentions) addTypeMentions(idx, g.edges, mt.owner, mt.text, mt.file, mt.line, mt.kind ?? 'uses');
 
+  // --- sobrecargas: mismo nombre (y dueño) -> se elige por número y tipo de los argumentos
+  const overloads = new Map<string, string[]>();
+  for (const { node } of pending) overloads.set(node.label, [...(overloads.get(node.label) ?? []), node.id]);
+  const groupOf = (id: string) => {
+    const n = idx.nodes.get(id);
+    const list = n && overloads.get(n.label);
+    return list && list.length > 1 ? list : undefined;
+  };
+  const paramsOf = (id: string) => {
+    const sig = idx.nodes.get(id)?.signature ?? '';
+    const open = sig.indexOf('(');
+    if (open < 0) return undefined;
+    const inner = sig.slice(open + 1, matchClose(sig, open)).trim();
+    return inner === 'void' || !inner ? [] : splitTopLevel(inner).map((p) => p.trim());
+  };
+  const argKind = (a: string, locals: Map<string, string>): string | undefined => {
+    a = a.trim();
+    if (/^(?:u8|u|U|L)?R?"/.test(a)) return 'string';
+    if (/^(?:u8|u|U|L)?'/.test(a)) return 'char';
+    if (/^(?:true|false)$/.test(a)) return 'bool';
+    if (/^-?(?:\d+\.\d*|\.\d+)(?:[eE][-+]?\d+)?[fFlL]?$/.test(a)) return 'double';
+    if (/^-?(?:0[xX][\da-fA-F]+|\d+)[uUlL]*$/.test(a)) return 'int';
+    const v = /^[&*]?\s*([A-Za-z_]\w*)$/.exec(a);
+    if (v && locals.has(v[1])) return locals.get(v[1]);
+    const mk = /^(?:new\s+)?([A-Za-z_]\w*)\s*[({]/.exec(a);
+    if (mk && idx.type(mk[1])) return mk[1];
+    return undefined;
+  };
+  const paramKind = (p: string): string | undefined => {
+    const t = p.replace(/=[\s\S]*$/, '');
+    if (/\b(?:string|string_view|wstring|u16string|u32string)\b|\bchar\s*\*/.test(t)) return 'string';
+    if (/\bchar\b/.test(t)) return 'char';
+    if (/\bbool\b/.test(t)) return 'bool';
+    if (/\b(?:double|float)\b/.test(t)) return 'double';
+    if (/\b(?:int|long|short|unsigned|size_t|u?int\d+_t)\b/.test(t)) return 'int';
+    const tn = mainTypeName(cleanType(t), idx);
+    return tn && idx.type(tn) ? tn : undefined;
+  };
+  const NUMERIC = new Set(['int', 'double', 'char', 'bool']);
+  const fits = (arg: string | undefined, param: string | undefined): number => {
+    if (!arg || !param) return 0;
+    if (arg === param) return 2;
+    if (NUMERIC.has(arg) && NUMERIC.has(param)) return 1;
+    const bases = idx.type(arg)?.bases ?? [];
+    return bases.includes(param) ? 1 : -3;
+  };
+  /** Entre las sobrecargas `ids`, la que mejor encaja con los argumentos del paréntesis que abre en `open`. */
+  const pickOverload = (ids: string[], ft: FileText, open: number, locals: Map<string, string>): string => {
+    const m = ft.masked;
+    if (m[open] !== '(' && m[open] !== '{') return ids[0];
+    const close = matchClose(m, open);
+    const args = splitTopLevel(ft.src.slice(open + 1, close)).filter((a) => a.trim());
+    let best = ids[0];
+    let bestScore = -Infinity;
+    for (const id of ids) {
+      const ps = paramsOf(id);
+      if (!ps) continue;
+      const required = ps.filter((p) => !p.includes('=')).length;
+      const variadic = ps.some((p) => p.includes('...'));
+      if (args.length < required || (args.length > ps.length && !variadic)) continue;
+      let score = args.length === ps.length ? 1 : 0;
+      args.forEach((a, k) => (score += fits(argKind(a, locals), ps[k] && paramKind(ps[k]))));
+      if (score > bestScore) {
+        best = id;
+        bestScore = score;
+      }
+    }
+    return best;
+  };
+  const OPS = /([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*(<<=|>>=|==|!=|<=|>=|\+=|-=|\*=|\/=|%=|<<|>>|[-+*\/%<>]|\[)(?![=+\-&|])\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)?/g;
+
   // --- cuerpos
   const resultType = new Map<string, string>();
   for (const { node, f } of pending) {
@@ -475,16 +550,22 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     // Foo x(...); Foo x{...}; Foo* x = …; std::vector<Foo> xs;
     const declRe = /(?:^|[;{}(\n])\s*(?:const\s+|static\s+)*([A-Za-z_][\w:]*(?:\s*<[^;(){}=]*>)?)\s*[*&]*\s+([A-Za-z_]\w*)\s*(?=([=({;,)\[]))/g;
     let lm: RegExpExecArray | null;
+    const declNames = new Set<number>();
+    const ctorFor = (ti: TypeInfo, open: number) => {
+      const all = ctorsOf.get(ti.node.id) ?? [];
+      return all.length > 1 ? pickOverload(all, f.ft, open, locals) : ti.ctor!;
+    };
     while ((lm = declRe.exec(raw))) {
       const tn = lm[1].replace(/\s+/g, '');
       if (/^(return|delete|new|throw|case|goto|else|auto|using|namespace)$/.test(tn)) continue;
       const t = mainTypeName(cleanType(tn.replace(/::/g, ' ')), idx);
       if (!t || !idx.type(t)) continue;
       locals.set(lm[2], t);
+      declNames.add(f.bodyStart + raw.lastIndexOf(lm[2], lm.index + lm[0].length));
       const ti = idx.type(t)!;
       if (lm[3] === '(' || lm[3] === '{') {
-        if (ti.ctor) g.edge(node.id, ti.ctor, 'call', lineAt(lm.index));
-        else if (ti.node.id !== type?.node.id) g.edge(node.id, ti.node.id, 'uses', lineAt(lm.index));
+        if (ti.ctor) g.edge(node.id, ctorFor(ti, f.bodyStart + lm.index + lm[0].length), 'call', lineAt(lm.index + lm[0].search(/[A-Za-z_]/)));
+        else if (ti.node.id !== type?.node.id) g.edge(node.id, ti.node.id, 'uses', lineAt(lm.index + lm[0].search(/[A-Za-z_]/)));
       }
     }
     // auto x = Foo(...) / new Foo(...) / std::make_unique<Foo>(...) / crearFoo()
@@ -497,7 +578,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     const mk = /\bmake_(?:unique|shared)\s*<\s*([A-Za-z_]\w*)\s*>\s*\(/g;
     while ((lm = mk.exec(raw))) {
       const ti = idx.type(lm[1]);
-      if (ti) g.edge(node.id, ti.ctor ?? ti.node.id, ti.ctor ? 'call' : 'uses', lineAt(lm.index));
+      if (ti) g.edge(node.id, ti.ctor ? ctorFor(ti, f.bodyStart + lm.index + lm[0].length - 1) : ti.node.id, ti.ctor ? 'call' : 'uses', lineAt(lm.index));
     }
     // for (auto& item : order.items)
     const forRe = /\bfor\s*\(\s*(?:const\s+)?[\w:<>]+\s*[&*]*\s*([A-Za-z_]\w*)\s*:\s*([A-Za-z_][\w.]*)/g;
@@ -544,9 +625,53 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
         for (const id of viaT) g.edge(node.id, id, 'call', g.line(f.ft, c.pos));
         continue;
       }
-      // `Foo x(...)` ya se trató como declaración
-      if (c.chain.length === 0 && locals.has(c.name) && !idx.functions.has(c.name)) continue;
-      for (const r of resolveCall(idx, ctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
+      const open = f.ft.masked.indexOf('(', c.pos);
+      if (c.chain.length === 0 && locals.has(c.name)) {
+        // `Foo x(...)` ya se trató como declaración; `fn(x)` con `fn` de un tipo con operator() lo llama
+        if (!declNames.has(c.pos)) {
+          const op = idx.findMethod(locals.get(c.name)!, 'operator()');
+          if (op.length) {
+            g.edge(node.id, op.length > 1 ? pickOverload(op, f.ft, open, locals) : op[0], 'call', g.line(f.ft, c.pos));
+            continue;
+          }
+        }
+        if (!idx.functions.has(c.name)) continue;
+      }
+      for (const r of resolveCall(idx, ctx, c)) {
+        const group = r.kind === 'call' ? groupOf(r.id) : undefined;
+        const id = group ? pickOverload(group, f.ft, open, locals) : r.id;
+        if (id !== node.id || r.kind === 'call') g.edge(node.id, id, r.kind, g.line(f.ft, c.pos));
+      }
+    }
+    // operadores sobrecargados: `a + b`, `a == b`, `v[i]`, `out << x` con `a`/`x` de un tipo del proyecto
+    const typeOfExpr = (expr: string | undefined): string | undefined => {
+      if (!expr) return undefined;
+      const parts = expr.split(/\s*\.\s*/);
+      let t: string | undefined = parts[0] === 'this' ? type?.node.name : locals.get(parts[0]) ?? (type ? idx.fieldType(type.node.name, parts[0]) : undefined);
+      for (const p of parts.slice(1)) t = t ? idx.fieldType(t, p) : undefined;
+      return t && idx.type(t) ? t : undefined;
+    };
+    let om: RegExpExecArray | null;
+    OPS.lastIndex = 0;
+    while ((om = OPS.exec(body))) {
+      const opName = 'operator' + (om[2] === '[' ? '[]' : om[2]);
+      const lt = typeOfExpr(om[1]);
+      const rt = typeOfExpr(om[3]);
+      if (!lt && !rt) continue;
+      const line = g.line(f.ft, f.bodyStart + om.index + om[0].indexOf(om[2], om[1].length));
+      const member = lt ? idx.findMethod(lt, opName) : [];
+      if (member.length) {
+        for (const id of member.slice(0, 1)) if (id !== node.id) g.edge(node.id, id, 'call', line);
+        continue;
+      }
+      // operador libre: `Money operator+(const Money&, const Money&)`, `ostream& operator<<(ostream&, const Money&)`
+      const free = (idx.functions.get(opName) ?? []).filter((id) => {
+        const ps = paramsOf(id) ?? [];
+        const k0 = ps[0] && paramKind(ps[0]);
+        const k1 = ps[1] && paramKind(ps[1]);
+        return (!lt || k0 === lt || !k0) && (!rt || k1 === rt || !k1) && (k0 === lt || k1 === rt);
+      });
+      for (const id of free.slice(0, 1)) if (id !== node.id) g.edge(node.id, id, 'call', line);
     }
   }
   // cuerpos de las macros: llamadas a funciones (y a otras macros); los parámetros y `a##b` no cuentan
@@ -568,7 +693,10 @@ function parseFuncHeader(header: string): { chain: string[]; params: string; ret
   // primer '(' a nivel superior (ignorando <…> de plantillas)
   let depth = 0;
   let open = -1;
+  // el nombre `operator<<` / `operator()` no abre plantillas ni parámetros
+  const opm = /\boperator\s*(?:\(\)|[^\s(]+)/.exec(h);
   for (let i = 0; i < h.length; i++) {
+    if (opm && i >= opm.index && i < opm.index + opm[0].length) continue;
     const c = h[i];
     if (c === '<') depth++;
     else if (c === '>' && h[i - 1] !== '-') depth = Math.max(0, depth - 1);
@@ -583,7 +711,9 @@ function parseFuncHeader(header: string): { chain: string[]; params: string; ret
   // `template<> void print<int>(…)`: especialización de una función plantilla (el `<int>` no es parte del nombre)
   const nm = /((?:[A-Za-z_]\w*(?:<[^()]*>)?\s*::\s*)*(?:operator\s*(?:\(\)|[^\s(]+)|~?[A-Za-z_]\w*(?:\s*<[^()]*>)?))$/.exec(before);
   if (!nm) return undefined;
-  const chain = nm[1].split('::').map((s) => s.replace(/<[\s\S]*$/, '').trim());
+  const chain = nm[1]
+    .split('::')
+    .map((s) => (/^\s*operator\b/.test(s) ? s.replace(/\s+/g, '') : s.replace(/<[\s\S]*$/, '').trim()));
   const name = chain[chain.length - 1];
   if (CONTROL.has(name)) return undefined;
   const ret = before.slice(0, nm.index).trim();
