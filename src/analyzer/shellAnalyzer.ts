@@ -106,6 +106,8 @@ export function analyzeShell(files: SourceFile[]): CodeGraph {
   const funcs: Array<{ node: CodeNode; ft: FileText; bodyStart: number; bodyEnd: number }> = [];
   const modules: Array<{ node: CodeNode; ft: FileText; lines: number[] }> = [];
   const byName = new Map<string, CodeNode>();
+  /** Todas las definiciones de cada nombre (puede haber una por archivo). */
+  const allByName = new Map<string, CodeNode[]>();
 
   for (const f of files) {
     const ft = fileText(f, maskShell);
@@ -120,6 +122,7 @@ export function analyzeShell(files: SourceFile[]): CodeGraph {
       const node = g.add(ft, { name, kind: 'function', start, end: close + 1, signature: `${name}()` });
       funcs.push({ node, ft, bodyStart: open + 1, bodyEnd: close });
       if (!byName.has(name)) byName.set(name, node);
+      allByName.set(name, [...(allByName.get(name) ?? []), node]);
       ranges.push([node.line, node.endLine]);
       re.lastIndex = close + 1;
     }
@@ -151,10 +154,51 @@ export function analyzeShell(files: SourceFile[]): CodeGraph {
       if (byName.has(m[3]) && atCommand(ft, offset + m.index)) out.push([m[3], m.index]);
     return out;
   };
+  // `source lib.sh` / `. ./lib.sh`: si un nombre está definido en varios archivos, gana el del mismo archivo
+  // y luego el de los archivos cargados (directa o indirectamente); si no, el primero encontrado.
+  const sourced = new Map<string, Set<string>>();
+  for (const f of files) {
+    const set = new Set<string>();
+    const norm = (p: string) => p.split('\\').join('/');
+    const dir = norm(f.path).replace(/[^/]*$/, '');
+    for (const m of f.text.matchAll(/(?:^|[;&|{(]|\b(?:then|do|else)\b)[ \t]*(?:source|\.)[ \t]+([^\n;|&]+)/gm)) {
+      // `"$(dirname "$0")/log.sh"`, `${DIR}/lib/x.sh`, `./tools/log.sh` -> ruta sin variables ni comillas
+      const want = m[1].trim().replace(/["']/g, '').replace(/\$\([^)]*\)\/?|\$\{?\w+\}?\/?/g, '').replace(/^\.\//, '').split(/\s/)[0];
+      const base = want.split('/').pop();
+      if (!base) continue;
+      const cands = files.filter((o) => o !== f && norm(o.path).split('/').pop() === base);
+      const hit =
+        cands.find((o) => norm(o.path) === want || norm(o.path).endsWith('/' + want) || norm(o.path) === dir + want) ??
+        cands.find((o) => norm(o.path).replace(/[^/]*$/, '') === dir) ??
+        cands[0];
+      if (hit) set.add(hit.path);
+    }
+    sourced.set(f.path, set);
+  }
+  const reach = (file: string) => {
+    const seen = new Set<string>();
+    const stack = [...(sourced.get(file) ?? [])];
+    while (stack.length) {
+      const x = stack.pop()!;
+      if (seen.has(x)) continue;
+      seen.add(x);
+      stack.push(...(sourced.get(x) ?? []));
+    }
+    return seen;
+  };
+  const reachCache = new Map<string, Set<string>>();
+  const pick = (name: string, file: string): CodeNode => {
+    const all = allByName.get(name)!;
+    if (all.length === 1) return all[0];
+    const same = all.find((n) => n.file === file);
+    if (same) return same;
+    if (!reachCache.has(file)) reachCache.set(file, reach(file));
+    return all.find((n) => reachCache.get(file)!.has(n.file)) ?? all[0];
+  };
   const scan = (owner: CodeNode, ft: FileText, text: string, offset: number) => {
-    for (const [name, target] of byName)
-      for (const p of commandCalls(text, name)) g.edge(owner.id, target.id, 'call', g.line(ft, offset + p));
-    for (const [name, p] of indirect(ft, text, offset)) g.edge(owner.id, byName.get(name)!.id, 'call', g.line(ft, offset + p));
+    for (const name of byName.keys())
+      for (const p of commandCalls(text, name)) g.edge(owner.id, pick(name, ft.file).id, 'call', g.line(ft, offset + p));
+    for (const [name, p] of indirect(ft, text, offset)) g.edge(owner.id, pick(name, ft.file).id, 'call', g.line(ft, offset + p));
   };
   for (const fn of funcs) scan(fn.node, fn.ft, fn.ft.masked.slice(fn.bodyStart, fn.bodyEnd), fn.bodyStart);
   for (const md of modules)
