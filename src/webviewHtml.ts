@@ -1,3 +1,4 @@
+import { LANGUAGES, LANGUAGE_IDS } from './analyzer';
 /** HTML del webview. Se comparte entre la extensión y la vista previa de pruebas. */
 export interface HtmlParts {
   cspSource: string;
@@ -106,14 +107,7 @@ ${p.styleTag}
         <label>Lenguaje
           <select id="pasteLang">
             <option value="auto">Detectar</option>
-            <option value="typescript">TypeScript</option>
-            <option value="javascript">JavaScript</option>
-            <option value="csharp">C#</option>
-            <option value="python">Python</option>
-            <option value="java">Java</option>
-            <option value="go">Go</option>
-            <option value="php">PHP</option>
-            <option value="dart">Dart</option>
+            ${LANGUAGE_IDS.map((l) => `<option value="${l}">${LANGUAGES[l].name}</option>`).join('')}
           </select>
         </label>
       </div>

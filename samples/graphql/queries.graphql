@@ -1,0 +1,25 @@
+fragment ProductFields on Product {
+  id
+  name
+  price
+}
+
+query GetOrder($id: ID!) {
+  order(id: $id) {
+    id
+    status
+    items {
+      quantity
+      product {
+        ...ProductFields
+      }
+    }
+  }
+}
+
+mutation CreateOrder($input: OrderInput!) {
+  createOrder(input: $input) {
+    id
+    total
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "$comment": "Lista única de lenguajes soportados. La usan el analizador, la extensión y scripts/sync-languages.mjs (que actualiza package.json). La primera extensión de cada lenguaje se usa para el código pegado.",
+  "languages": {
+    "typescript": { "name": "TypeScript", "extensions": ["ts", "tsx", "mts", "cts"], "vscodeIds": ["typescript", "typescriptreact"] },
+    "javascript": { "name": "JavaScript", "extensions": ["js", "jsx", "mjs", "cjs"], "vscodeIds": ["javascript", "javascriptreact"] },
+    "csharp": { "name": "C#", "extensions": ["cs"], "vscodeIds": ["csharp"] },
+    "python": { "name": "Python", "extensions": ["py", "pyw"], "vscodeIds": ["python"] },
+    "java": { "name": "Java", "extensions": ["java"], "vscodeIds": ["java"] },
+    "go": { "name": "Go", "extensions": ["go"], "vscodeIds": ["go"] },
+    "php": { "name": "PHP", "extensions": ["php", "phtml"], "vscodeIds": ["php"] },
+    "dart": { "name": "Dart", "extensions": ["dart"], "vscodeIds": ["dart"] },
+    "shell": { "name": "Bash", "extensions": ["sh", "bash", "zsh"], "vscodeIds": ["shellscript"] },
+    "powershell": { "name": "PowerShell", "extensions": ["ps1", "psm1"], "vscodeIds": ["powershell"] },
+    "graphql": { "name": "GraphQL", "extensions": ["graphql", "gql", "graphqls"], "vscodeIds": ["graphql"] },
+    "protobuf": { "name": "Protobuf", "extensions": ["proto"], "vscodeIds": ["proto3", "proto"] }
+  },
+  "components": {
+    "vue": "Vue",
+    "svelte": "Svelte",
+    "astro": "Astro"
+  }
+}

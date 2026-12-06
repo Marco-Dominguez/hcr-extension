@@ -11,3 +11,4 @@ preview.html
 .gitignore
 PENDIENTES.md
 *.vsix
+scripts/**

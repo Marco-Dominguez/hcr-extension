@@ -1,9 +1,33 @@
 /** Modelo de grafo común a todos los lenguajes. No depende de 'vscode'. */
 
-export type Language = 'typescript' | 'javascript' | 'csharp' | 'python' | 'java' | 'go' | 'php' | 'dart';
+import languagesJson from '../languages.json';
 
-/** Lenguajes analizados por heurísticas (sin compilador): sus aristas son aproximadas. */
-export const HEURISTIC_LANGUAGES: ReadonlySet<Language> = new Set(['csharp', 'python', 'java', 'go', 'php', 'dart']);
+/** Lenguajes soportados: las claves de src/languages.json. */
+export type Language = keyof typeof languagesJson.languages;
+
+export interface LanguageInfo {
+  name: string;
+  extensions: string[];
+  vscodeIds: string[];
+}
+
+export const LANGUAGES = languagesJson.languages as Record<Language, LanguageInfo>;
+export const LANGUAGE_IDS = Object.keys(LANGUAGES) as Language[];
+/** Componentes de un solo archivo (Vue, Svelte, Astro): extensión -> nombre. */
+export const COMPONENT_EXTENSIONS = languagesJson.components as Record<string, string>;
+
+const EXTENSION_LANGUAGE = new Map<string, Language>();
+for (const id of LANGUAGE_IDS) for (const e of LANGUAGES[id].extensions) EXTENSION_LANGUAGE.set(e, id);
+
+/** Todas las extensiones que la extensión sabe abrir (sin punto). */
+export const ALL_EXTENSIONS = [...EXTENSION_LANGUAGE.keys(), ...Object.keys(COMPONENT_EXTENSIONS)];
+/** Coincide con rutas de archivos soportados. */
+export const SUPPORTED_FILE_RE = new RegExp(`\\.(${ALL_EXTENSIONS.join('|')})$`, 'i');
+
+/** Lenguaje de un id de VS Code (`typescriptreact`, `shellscript`…). */
+export function languageFromVscodeId(id: string): Language | undefined {
+  return LANGUAGE_IDS.find((l) => LANGUAGES[l].vscodeIds.includes(id));
+}
 
 export type NodeKind =
   | 'function'
@@ -75,40 +99,13 @@ export interface SourceFile {
 }
 
 export function detectLanguage(path: string): Language | undefined {
-  const m = /\.([a-z]+)$/i.exec(path);
-  if (!m) return undefined;
-  switch (m[1].toLowerCase()) {
-    case 'ts':
-    case 'tsx':
-    case 'mts':
-    case 'cts':
-      return 'typescript';
-    case 'js':
-    case 'jsx':
-    case 'mjs':
-    case 'cjs':
-      return 'javascript';
-    case 'cs':
-      return 'csharp';
-    case 'py':
-    case 'pyw':
-      return 'python';
-    case 'java':
-      return 'java';
-    case 'go':
-      return 'go';
-    case 'php':
-    case 'phtml':
-      return 'php';
-    case 'dart':
-      return 'dart';
-  }
-  return undefined;
+  const m = /.([a-z0-9]+)$/i.exec(path);
+  return m ? EXTENSION_LANGUAGE.get(m[1].toLowerCase()) : undefined;
 }
 
 /** Heurística para código pegado sin nombre de archivo. */
 export function guessLanguage(text: string): Language {
-  const score = { typescript: 0, javascript: 0, csharp: 0, python: 0, java: 0, go: 0, php: 0, dart: 0 } as Record<Language, number>;
+  const score = Object.fromEntries(LANGUAGE_IDS.map((l) => [l, 0])) as Record<Language, number>;
   if (/<\?php/.test(text)) score.php += 10;
   if (/\$this->|\bfunction\s+\w+\s*\([^)]*\$\w+/.test(text)) score.php += 4;
   if (/^\s*package\s+\w+\s*$/m.test(text)) score.go += 5;
@@ -120,6 +117,13 @@ export function guessLanguage(text: string): Language {
   if (/@Override|\bextends\s+\w+(\s*<[^>]*>)?\s+implements\b/.test(text)) score.java += 2;
   if (/^\s*import\s+'(package|dart):/m.test(text)) score.dart += 6;
   if (/\bFuture<[^>]*>\s+\w+\s*\([^)]*\)\s*async\b|\bWidget\s+build\s*\(|\blate\s+(final\s+)?\w/.test(text)) score.dart += 4;
+  if (/^#!.*\b(ba|z)?sh\b/m.test(text)) score.shell += 10;
+  if (/^\s*(function\s+)?[\w-]+\s*\(\)\s*\{/m.test(text) || /\bfi\b|\besac\b|\bdone\b|\$\{?\w+\}?/.test(text)) score.shell += 2;
+  if (/^\s*(function|filter)\s+[A-Z]\w*-\w+/m.test(text) || /\[CmdletBinding\(|\bparam\s*\(|\$PSScriptRoot|\bWrite-(Host|Output)\b/i.test(text)) score.powershell += 6;
+  if (/^\s*(type|input|interface|enum)\s+\w+[^{\n]*\{[^}]*\w+\s*(\([^)]*\))?\s*:\s*\[?\w+!?\]?!?/m.test(text) && !/[;=]\s*$/m.test(text)) score.graphql += 5;
+  if (/^\s*(query|mutation|subscription|fragment)\b[^{]*\{/m.test(text)) score.graphql += 4;
+  if (/^\s*syntax\s*=\s*"proto[23]"/m.test(text)) score.protobuf += 10;
+  if (/^\s*message\s+\w+\s*\{|\brpc\s+\w+\s*\(/m.test(text)) score.protobuf += 5;
   if (/^\s*(def|class)\s+\w+.*:\s*$/m.test(text)) score.python += 3;
   if (/^\s*(from\s+\S+\s+)?import\s+\w+/m.test(text) && !/[;{}]/.test(text)) score.python += 2;
   if (/\bself\b/.test(text)) score.python += 2;

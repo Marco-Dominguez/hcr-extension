@@ -36,9 +36,9 @@ Soportados desde el inicio: **TypeScript**, **JavaScript**, **C#** y **Python**.
 | Hecho | Lenguaje | Qué se visualizaría | Dificultad |
 |:---:|---|---|---|
 | [ ] | **SQL** (procedimientos, funciones) | Qué procedimiento llama a cuál y qué tablas usa | Media |
-| [ ] | **Bash / PowerShell** | Funciones y llamadas en scripts de despliegue | Baja |
-| [ ] | **GraphQL** | Tipos y relaciones del esquema (solo el carril de datos) | Baja |
-| [ ] | **Protobuf** | Mensajes y servicios | Baja |
+| [x] | **Bash / PowerShell** | Funciones y llamadas en scripts de despliegue | Baja |
+| [x] | **GraphQL** | Tipos y relaciones del esquema (solo el carril de datos) | Baja |
+| [x] | **Protobuf** | Mensajes y servicios | Baja |
 
 ## 1. Resolución exacta con las extensiones de lenguaje de VS Code (prioridad alta)
 
@@ -84,6 +84,29 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### C# / Python
 - [ ] Sobrecargas en C#.
 - [ ] Decoradores y `@property` en Python.
+
+### Bash
+- [ ] Llamadas dinámicas: `$cmd args`, `eval "…"`, `"$@"` no se pueden resolver (solo se dibujan nombres escritos tal cual).
+- [ ] `source otro.sh` / `. otro.sh`: hoy las funciones se buscan por nombre en todos los archivos analizados, sin respetar qué archivo se cargó ni el orden.
+- [ ] Alias (`alias x=…`) y funciones definidas dentro de otras funciones.
+- [ ] Los comandos externos (`npm`, `git`, `docker`) no se dibujan; podría mostrarse una lista de comandos usados por función.
+
+### PowerShell
+- [ ] Llamadas dinámicas: `& $scriptBlock`, `Invoke-Expression`, `Invoke-Command` no se resuelven.
+- [ ] Módulos (`Import-Module`, `.psm1` con `Export-ModuleMember`): las funciones se buscan por nombre en todos los archivos.
+- [ ] Variables sin tipo explícito: `$x.Metodo()` solo se resuelve si `$x` viene de `[Tipo]::new()`, `New-Object` o un parámetro `[Tipo]$x`.
+- [ ] Un nombre de función usado como argumento (`Write-Host Get-Order`) puede contarse como llamada.
+
+### GraphQL
+- [ ] Las directivas (`@auth`, `@deprecated`) y los escalares personalizados no se dibujan.
+- [ ] Operaciones con selección sobre uniones/interfaces sin `... on Tipo` no saben a qué tipo concreto apuntan.
+- [ ] Esquemas definidos en código (SDL dentro de strings `gql\`…\`` en TS/JS) no se analizan; solo archivos `.graphql` / `.gql`.
+- [ ] Unir operaciones con los resolvers del backend (requiere entender el framework: Apollo, Hot Chocolate, graphql-go…).
+
+### Protobuf
+- [ ] Los `import` no se siguen: los tipos de otros `.proto` solo se conectan si esos archivos también se analizan.
+- [ ] Opciones personalizadas (`option (x) = …`) y `extend` de proto2 se leen solo como campos.
+- [ ] Unir los `rpc` con su implementación en el servidor (código generado).
 
 ## 3. No resoluble (solo aproximable)
 

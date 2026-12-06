@@ -1,7 +1,7 @@
 /* Prueba rápida de los analizadores fuera de VS Code:  npm test */
 import * as fs from 'fs';
 import * as path from 'path';
-import { analyze, SourceFile } from '../analyzer';
+import { analyze, SourceFile, SUPPORTED_FILE_RE } from '../analyzer';
 
 const root = path.resolve(__dirname, '../../samples');
 
@@ -10,7 +10,7 @@ function collect(dir: string): SourceFile[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...collect(p));
-    else if (/\.(ts|tsx|js|jsx|cs|py|java|go|php|dart|vue|svelte|astro)$/.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
+    else if (SUPPORTED_FILE_RE.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
   }
   return out;
 }
@@ -77,9 +77,64 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'Order', 'OrderItem', 'uses');
     expectEdge(g, 'OrderItem', 'Product', 'uses');
   },
+  shell: (g) => {
+    expectEdge(g, 'build', 'log', 'call');
+    expectEdge(g, 'run_tests', 'fail', 'call');
+    expectEdge(g, 'fail', 'log', 'call');
+    expectEdge(g, 'publish', 'current_version', 'call');
+    expectEdge(g, '▶ deploy.sh', 'build', 'call');
+    expectEdge(g, '▶ deploy.sh', 'publish', 'call');
+    expectNoEdge(g, 'publish', 'build', 'call'); // "build" dentro del heredoc no es una llamada
+  },
+  powershell: (g) => {
+    expectEdge(g, 'Invoke-Deploy', 'Invoke-Build', 'call');
+    expectEdge(g, 'Invoke-Deploy', 'Get-CurrentVersion', 'call');
+    expectEdge(g, 'Invoke-Deploy', 'Release.constructor', 'call');
+    expectEdge(g, 'Invoke-Deploy', 'Release.Publish', 'call');
+    expectEdge(g, 'Release.Publish', 'Write-Log', 'call');
+    expectEdge(g, 'Release.Publish', 'Release.Describe', 'call');
+    expectEdge(g, 'Invoke-Build', 'Write-Log', 'call');
+    expectEdge(g, '▶ Deploy.ps1', 'Invoke-Deploy', 'call');
+  },
+  graphql: (g) => {
+    expectEdge(g, 'Order', 'OrderItem', 'uses');
+    expectEdge(g, 'Order', 'OrderStatus', 'uses');
+    expectEdge(g, 'OrderItem', 'Product', 'uses');
+    expectEdge(g, 'Product', 'Node', 'implements');
+    expectEdge(g, 'SearchResult', 'Order', 'uses');
+    expectEdge(g, 'Query', 'SearchResult', 'uses');
+    expectEdge(g, 'Mutation', 'OrderInput', 'uses');
+    expectEdge(g, 'query GetOrder', 'Order', 'uses');
+    expectEdge(g, 'query GetOrder', 'OrderItem', 'uses');
+    expectEdge(g, 'query GetOrder', 'fragment ProductFields', 'call');
+    expectEdge(g, 'fragment ProductFields', 'Product', 'uses');
+    expectEdge(g, 'mutation CreateOrder', 'Order', 'uses');
+  },
+  protobuf: (g) => {
+    expectEdge(g, 'Order', 'Order.Item', 'uses');
+    expectEdge(g, 'Order', 'Order.Status', 'uses');
+    expectEdge(g, 'Order', 'Card', 'uses');
+    expectEdge(g, 'Order.Item', 'Product', 'uses');
+    expectEdge(g, 'Order', 'Product', 'uses');
+    expectEdge(g, 'CreateOrderRequest', 'Order.Item', 'uses');
+    expectEdge(g, 'OrderService.GetOrder', 'GetOrderRequest', 'uses');
+    expectEdge(g, 'OrderService.GetOrder', 'Order', 'uses');
+    expectEdge(g, 'OrderService.CreateOrder', 'CreateOrderRequest', 'uses');
+  },
 };
 
-for (const lang of ['typescript', 'csharp', 'python', 'vue', 'svelte', 'astro', 'java', 'go', 'php', 'dart']) {
+function expectNoEdge(g: ReturnType<typeof analyze>, from: string, to: string, kind: string) {
+  const byLabel = new Map(g.nodes.map((n) => [n.id, n.label]));
+  const found = g.edges.some((e) => byLabel.get(e.from) === from && byLabel.get(e.to) === to && e.kind === kind);
+  console.log(`${found ? '  ✘' : '  ✔'} sin ${from} -${kind}-> ${to}`);
+  if (found) failed++;
+}
+
+const ORDER = ['typescript', 'csharp', 'python', 'vue', 'svelte', 'astro', 'java', 'go', 'php', 'dart'];
+const sampleDirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+const langs = [...ORDER.filter((l) => sampleDirs.includes(l)), ...sampleDirs.filter((l) => !ORDER.includes(l)).sort()];
+
+for (const lang of langs) {
   const files = collect(path.join(root, lang));
   const g = analyze(files);
   console.log(`\n=== ${lang}: ${g.nodes.length} nodos, ${g.edges.length} aristas ===`);

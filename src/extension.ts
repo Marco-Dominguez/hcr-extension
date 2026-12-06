@@ -1,7 +1,13 @@
 import * as vscode from 'vscode';
 import { StoryEditorProvider, VIEW_TYPE } from './storyEditor';
 import { StoryPanel } from './storyPanel';
+import { ALL_EXTENSIONS, COMPONENT_EXTENSIONS, LANGUAGES, LANGUAGE_IDS } from './analyzer';
 import { SUPPORTED_EXT, getConfig } from './webviewHost';
+
+function supportedNames(): string {
+  const names = [...LANGUAGE_IDS.map((l) => LANGUAGES[l].name), ...Object.values(COMPONENT_EXTENSIONS)];
+  return names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
+}
 
 export function activate(ctx: vscode.ExtensionContext) {
   ctx.subscriptions.push(
@@ -51,11 +57,11 @@ async function toggleView(arg?: vscode.Uri) {
   if (!uri && input instanceof vscode.TabInputText) uri = input.uri;
   if (!uri) uri = vscode.window.activeTextEditor?.document.uri;
   if (!uri) {
-    void vscode.window.showInformationMessage('HRC: abre un archivo .ts, .js, .cs, .py, .java, .go, .php, .dart, .vue, .svelte o .astro para alternar la vista.');
+    void vscode.window.showInformationMessage('HRC: abre un archivo de código compatible para alternar la vista.');
     return;
   }
   if (!SUPPORTED_EXT.test(uri.path)) {
-    void vscode.window.showWarningMessage('HRC: lenguaje no soportado. Soporta TypeScript, JavaScript, C#, Python, Java, Go, PHP, Dart, Vue, Svelte y Astro.');
+    void vscode.window.showWarningMessage(`HRC: lenguaje no soportado. Soporta ${supportedNames()}.`);
     return;
   }
   const editor = vscode.window.activeTextEditor;
@@ -80,7 +86,7 @@ async function toggleView(arg?: vscode.Uri) {
 
 // ------------------------------------------------------------------ carpetas / archivos
 
-const GLOB = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,cs,py,java,go,php,dart,vue,svelte,astro}';
+const GLOB = `**/*.{${ALL_EXTENSIONS.join(',')}}`;
 
 async function findSourceFiles(base: vscode.Uri | vscode.WorkspaceFolder): Promise<vscode.Uri[]> {
   const cfg = getConfig();
@@ -104,7 +110,7 @@ async function visualizeFolder(ctx: vscode.ExtensionContext, uri?: vscode.Uri) {
   if (!uri) return;
   const files = await findSourceFiles(uri);
   if (!files.length) {
-    void vscode.window.showInformationMessage('HRC: no se encontraron archivos .ts, .js, .cs, .py, .java, .go, .php, .dart, .vue, .svelte o .astro en esa carpeta.');
+    void vscode.window.showInformationMessage('HRC: no se encontraron archivos de código compatibles en esa carpeta.');
     return;
   }
   StoryPanel.open(ctx, { kind: 'uris', uris: files, title: uri.path.split('/').filter(Boolean).pop() ?? 'carpeta' });
@@ -116,7 +122,7 @@ async function visualizeFiles(ctx: vscode.ExtensionContext, uri?: vscode.Uri, ur
     const picked = await vscode.window.showOpenDialog({
       canSelectMany: true,
       openLabel: 'Visualizar',
-      filters: { Código: ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'cs', 'py', 'java', 'go', 'php', 'dart', 'vue', 'svelte', 'astro'] },
+      filters: { Código: ALL_EXTENSIONS },
     });
     list = picked ?? [];
   }

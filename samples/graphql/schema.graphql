@@ -1,0 +1,46 @@
+"""Esquema de pedidos de ejemplo."""
+interface Node {
+  id: ID!
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+}
+
+type Product implements Node {
+  id: ID!
+  name: String!
+  price: Float!
+}
+
+type OrderItem {
+  product: Product!
+  quantity: Int!
+}
+
+type Order implements Node {
+  id: ID!
+  items: [OrderItem!]!
+  status: OrderStatus!
+  total: Float
+}
+
+union SearchResult = Product | Order
+
+input OrderInput {
+  productIds: [ID!]!
+}
+
+type Query {
+  order(id: ID!): Order
+  search(text: String!): [SearchResult!]!
+}
+
+type Mutation {
+  createOrder(input: OrderInput!): Order!
+}
+
+extend type Product {
+  related: [Product!]!
+}

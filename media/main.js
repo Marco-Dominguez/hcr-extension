@@ -181,6 +181,14 @@
       'abstract and array as break callable case catch class clone const continue declare default do echo else elseif empty enum extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new null or print private protected public readonly require require_once return self static parent switch throw trait try unset use var while xor yield true false int float string bool void mixed never',
     dart:
       'abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory false final finally for get if implements import in interface is late library mixin new null on operator part required rethrow return sealed set show static super switch sync this throw true try typedef var void when while with yield int double num bool String',
+    shell:
+      'if then else elif fi case esac for while until do done in function return local export readonly declare source exit break continue select time true false',
+    powershell:
+      'begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach function hidden if in param process return static switch throw trap try until using while workflow true false null',
+    graphql:
+      'type interface input enum union scalar schema extend implements query mutation subscription fragment on directive repeatable true false null',
+    protobuf:
+      'syntax package import option message enum service rpc returns stream repeated optional required oneof map reserved extend to max public weak true false',
   };
   KW.javascript = KW.typescript;
   const KWSET = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));
@@ -201,7 +209,7 @@
   function highlightLines(code, lang, refs) {
     const kw = KWSET[lang] || KWSET.typescript;
     const py = lang === 'python';
-    const hashCom = py || lang === 'php';
+    const hashCom = py || lang === 'php' || lang === 'shell' || lang === 'powershell' || lang === 'graphql';
     /** @type {{t:string, c:string, ref?:string}[]} */
     const toks = [];
     const push = (t, c, ref) => toks.push({ t, c, ref });

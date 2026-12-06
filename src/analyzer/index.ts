@@ -1,10 +1,14 @@
 import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
 import { analyzeGo } from './goAnalyzer';
+import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
 import { analyzePhp } from './phpAnalyzer';
+import { analyzePowerShell } from './powershellAnalyzer';
+import { analyzeProtobuf } from './protobufAnalyzer';
 import { analyzePython } from './pythonAnalyzer';
+import { analyzeShell } from './shellAnalyzer';
 import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } from './sfc';
 import { analyzeTypeScript } from './tsAnalyzer';
 
@@ -18,6 +22,10 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   go: analyzeGo,
   php: analyzePhp,
   dart: analyzeDart,
+  shell: analyzeShell,
+  powershell: analyzePowerShell,
+  graphql: analyzeGraphql,
+  protobuf: analyzeProtobuf,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

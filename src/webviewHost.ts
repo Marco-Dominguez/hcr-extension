@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
-import { CodeGraph, Language, SourceFile, detectLanguage, guessLanguage } from './analyzer';
+import { CodeGraph, LANGUAGES, Language, SUPPORTED_FILE_RE, SourceFile, detectLanguage, guessLanguage, languageFromVscodeId } from './analyzer';
 import { buildHtml, makeNonce } from './webviewHtml';
 
-export const SUPPORTED_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|java|go|php|dart|vue|svelte|astro)$/i;
+export const SUPPORTED_EXT = SUPPORTED_FILE_RE;
 
 export function getConfig() {
   const c = vscode.workspace.getConfiguration('hrc');
@@ -30,27 +30,7 @@ export function setupWebview(webview: vscode.Webview, extensionUri: vscode.Uri) 
 }
 
 export function languageFor(doc: vscode.TextDocument): Language | undefined {
-  switch (doc.languageId) {
-    case 'typescript':
-    case 'typescriptreact':
-      return 'typescript';
-    case 'javascript':
-    case 'javascriptreact':
-      return 'javascript';
-    case 'csharp':
-      return 'csharp';
-    case 'python':
-      return 'python';
-    case 'java':
-      return 'java';
-    case 'go':
-      return 'go';
-    case 'php':
-      return 'php';
-    case 'dart':
-      return 'dart';
-  }
-  return detectLanguage(doc.uri.path);
+  return languageFromVscodeId(doc.languageId) ?? detectLanguage(doc.uri.path);
 }
 
 export function postGraph(
@@ -89,7 +69,7 @@ export function splitPasted(code: string, lang: string): SourceFile[] {
   let m: RegExpExecArray | null;
   while ((m = re.exec(code))) marks.push({ name: m[1], start: m.index, after: m.index + m[0].length });
   const forced = lang && lang !== 'auto' ? (lang as Language) : undefined;
-  const ext = (l: Language) => ({ typescript: '.ts', javascript: '.js', csharp: '.cs', python: '.py', java: '.java', go: '.go', php: '.php', dart: '.dart' })[l];
+  const ext = (l: Language) => `.${LANGUAGES[l].extensions[0]}`;
   if (!marks.length) {
     const language = forced ?? guessLanguage(code);
     return [{ path: `pegado${ext(language)}`, text: code, language }];

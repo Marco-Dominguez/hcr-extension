@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package shop.orders;
+
+import "google/protobuf/timestamp.proto";
+
+// Producto del catálogo.
+message Product {
+  string id = 1;
+  string name = 2;
+  double price = 3;
+}
+
+message Order {
+  enum Status {
+    PENDING = 0;
+    PAID = 1;
+  }
+
+  message Item {
+    Product product = 1;
+    int32 quantity = 2;
+  }
+
+  string id = 1;
+  repeated Item items = 2;
+  Status status = 3;
+  map<string, Product> gifts = 4;
+  oneof payment {
+    Card card = 5;
+    string voucher = 6;
+  }
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message Card {
+  string number = 1;
+}
+
+message GetOrderRequest {
+  string id = 1;
+}
+
+message CreateOrderRequest {
+  repeated Order.Item items = 1;
+}
+
+service OrderService {
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc CreateOrder(CreateOrderRequest) returns (Order) {
+    option deprecated = false;
+  }
+  rpc WatchOrders(GetOrderRequest) returns (stream Order);
+}

@@ -4,7 +4,8 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP** y **Dart**, más componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`).
+Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP** y **Dart**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); scripts **Bash** y **PowerShell**; y esquemas **GraphQL** y **Protobuf**.
+La lista completa de extensiones está en [src/languages.json](src/languages.json).
 
 ## Uso
 
@@ -54,6 +55,10 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
   En PHP, el código suelto del archivo aparece como un bloque «▶ archivo.php».
 - **Go**: detecta structs, interfaces, funciones y métodos con receptor; las interfaces se implementan de forma implícita
   (un tipo con todos los métodos de la interfaz aparece como implementación).
+- **Bash** y **PowerShell**: funciones y las llamadas entre ellas (una palabra cuenta como llamada solo en posición de comando).
+  PowerShell también entiende clases: `[Tipo]::new()`, `[Tipo]::Metodo()` y `$this.Metodo()`. El código suelto del script es un bloque «▶ archivo».
+- **GraphQL**: los tipos del esquema van al carril de datos; las operaciones y fragmentos al de flujo, con flechas a cada tipo que seleccionan.
+- **Protobuf**: mensajes (también anidados) y enums en el carril de datos; cada `service` es una interfaz y cada `rpc` un método que usa su petición y su respuesta.
 - Todos ellos, igual que el de **Python**, son heurísticos (sin compilar): detectan tipos, miembros y llamadas, y resuelven receptores
   usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
   o con sobrecargas ambiguas.
@@ -73,7 +78,8 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
 ```bash
 npm install
 npm run build      # compila a dist/
-npm test           # prueba los analizadores con samples/
+npm test           # prueba los analizadores con samples/ (y que package.json esté sincronizado)
+npm run sync:languages  # actualiza package.json después de editar src/languages.json
 npm run preview    # genera preview.html para ver la vista en un navegador
 npm run package    # genera el .vsix
 ```
