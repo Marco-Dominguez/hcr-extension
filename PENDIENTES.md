@@ -138,7 +138,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Directivas declaradas (`directive @auth(…) on …`) y escalares personalizados (`scalar DateTime`) tienen bloque; los tipos, campos y operaciones que los usan apuntan a ellos. Las directivas propias de GraphQL (`@deprecated`, `@include`, `@skip`) no se dibujan.
 - [x] Selección sobre una unión/interfaz sin `... on Tipo`: la operación apunta a todos sus tipos concretos posibles (miembros de la unión o tipos que implementan la interfaz), igual que con las interfaces de los otros lenguajes.
 - [x] Esquemas y operaciones dentro de `gql\`…\`` / `graphql\`…\`` en TS/JS se analizan como GraphQL (en su archivo y línea originales, junto al código TS).
-- [ ] Unir operaciones con los resolvers del backend (requiere entender el framework: Apollo, Hot Chocolate, graphql-go…).
+- [x] Unir operaciones con los resolvers en TS/JS al estilo Apollo / graphql-tools (`resolvers = { Query: { orders: … } }`): cada entrada es un bloque «Query.orders» que la operación llama y que llama a las funciones que usa. Otros frameworks (Hot Chocolate, graphql-go, Strawberry, decoradores de NestJS/TypeGraphQL) no se reconocen.
 
 ### Protobuf
 - [ ] Los `import` no se siguen: los tipos de otros `.proto` solo se conectan si esos archivos también se analizan.

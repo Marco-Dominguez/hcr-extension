@@ -2,6 +2,7 @@ import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
 import { analyzeGo } from './goAnalyzer';
+import { addGraphqlResolvers } from './gqlResolvers';
 import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
 import { analyzeKotlin } from './kotlinAnalyzer';
@@ -144,6 +145,13 @@ export function analyze(files: SourceFile[]): CodeGraph {
     result.nodes.push(...g.nodes);
     result.edges.push(...g.edges);
     warnings.push(...g.warnings);
+  }
+  if (groups.has('graphql') && groups.has('typescript')) {
+    try {
+      addGraphqlResolvers(result, groups.get('typescript')!);
+    } catch (e) {
+      warnings.push(`Error enlazando resolvers de GraphQL: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   if (components.length) {
     try {
