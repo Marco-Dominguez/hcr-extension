@@ -119,6 +119,44 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
       ranges.push([g.line(ft, start), g.line(ft, end)]);
       CREATE_RE.lastIndex = Math.max(end, headerEnd);
     }
+    // Oracle: cada PROCEDURE/FUNCTION de un `CREATE PACKAGE BODY pkg` es un bloque «pkg.rutina»
+    for (const pk of m.matchAll(new RegExp(String.raw`\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:NON)?EDITIONABLE\s+)?PACKAGE\s+BODY\s+(${NAME})\s+(?:AS|IS)\b`, 'gi'))) {
+      const pkg = unquote(pk[1]);
+      const pkgShort = pkg.split('.').pop()!;
+      const from = (pk.index ?? 0) + pk[0].length;
+      const endRe = new RegExp(String.raw`\bEND\s+${pkgShort.replace(/[$#]/g, '\\$&')}\s*;`, 'i');
+      const em = endRe.exec(m.slice(from));
+      const to = em ? from + em.index : m.length;
+      const rre = /\b(PROCEDURE|FUNCTION)\s+([A-Za-z_][\w$#]*)/gi;
+      rre.lastIndex = from;
+      let rm: RegExpExecArray | null;
+      while ((rm = rre.exec(m)) && rm.index < to) {
+        const start = rm.index;
+        const body = /\b(?:IS|AS)\b/i.exec(m.slice(start, to));
+        const begin = body ? /\bBEGIN\b/i.exec(m.slice(start + body.index, to)) : null;
+        if (!body || !begin) continue;
+        // BEGIN … END [nombre]; con anidamiento
+        const bre = /\b(BEGIN|CASE|END)\b(\s+(?:IF|LOOP|CASE|WHILE|FOR)\b)?/gi;
+        bre.lastIndex = start + body.index + begin.index;
+        let depth = 0;
+        let end = to;
+        let bm: RegExpExecArray | null;
+        while ((bm = bre.exec(m)) && bm.index < to) {
+          if (bm[2]) continue;
+          if (bm[1].toUpperCase() !== 'END') depth++;
+          else if (--depth === 0) {
+            end = bre.lastIndex + (/^[ \t]*[\w$#]*[ \t]*;?/.exec(m.slice(bre.lastIndex))?.[0].length ?? 0);
+            break;
+          }
+        }
+        const label = `${pkgShort}.${rm[2]}`;
+        const node = g.add(ft, { name: rm[2], label, kind: 'function', start, end, signature: ft.src.slice(start, start + body.index).replace(/\s+/g, ' ').trim().slice(0, 160), exported: true });
+        register(routines, label, node);
+        objs.push({ node, kind: 'routine', ft, bodyStart: start + rm[0].length, end });
+        ranges.push([g.line(ft, start), g.line(ft, end)]);
+        rre.lastIndex = end;
+      }
+    }
     modules.push({ ft, ranges });
   }
 
