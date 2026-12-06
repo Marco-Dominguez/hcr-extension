@@ -30,6 +30,7 @@ import sql from './sql';
 import svelte from './svelte';
 import swift from './swift';
 import typescript from './typescript';
+import vb from './vb';
 import vue from './vue';
 
-export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, go, graphql, groovy, html, java, kotlin, lua, objc, php, powershell, protobuf, python, r, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };
+export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, go, graphql, groovy, html, java, kotlin, lua, objc, php, powershell, protobuf, python, r, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vb, vue };

@@ -221,6 +221,14 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
     const ctx = { ownerId: owner.id, typeName: type ? key(type.node.name) : undefined, locals, selfWords: b.self, file: ft.file };
     const line = (pos: number) => g.line(ft, pos);
     const link = (site: CallSite) => {
+      // `MyBase.New(…)` / `super.init(…)`: el constructor de la base
+      if (site.chain.length === 1 && site.chain[0] === 'super' && /^(new|init|initialize)$/i.test(site.name) && type) {
+        const base = idx.type(type.bases[0]);
+        if (base?.ctor) {
+          g.edge(owner.id, base.ctor, 'call', line(site.pos));
+          return;
+        }
+      }
       // `Tipo.new(…)` / `Tipo$new(…)` cuando el tipo no tiene un método `new`: es su constructor
       if (site.chain.length === 1 && /^(new|create)$/.test(site.name) && !site.opaqueReceiver) {
         const t = typeOf(site.chain[0], ft.file);
