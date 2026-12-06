@@ -122,12 +122,19 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
     modules.push({ ft, ranges });
   }
 
+  /** tablas usadas que no se crean en los archivos analizados (se dibujan como «tabla externa» al final) */
+  const missing: Array<{ owner: string; name: string; ft: FileText; pos: number }> = [];
+  /** nombres de CTE (`WITH x AS (…)`, `, y AS (…)`): no son tablas */
+  const ctes = new Set<string>();
+  for (const f of files)
+    for (const c of maskSql(f.text).matchAll(/(?:\bWITH(?:\s+RECURSIVE)?|,)\s*([A-Za-z_]\w*)\s*(?:\([^()]*\))?\s+AS\s*(?:NOT\s+)?(?:MATERIALIZED\s+)?\(/gi)) ctes.add(c[1].toLowerCase());
   const tableRef = (owner: string, text: string, offset: number, ft: FileText) => {
     const re = new RegExp(String.raw`\b(?:FROM|JOIN|INTO|UPDATE|MERGE\s+INTO|MERGE|TRUNCATE\s+TABLE|REFERENCES|DELETE\s+FROM|DELETE)\s+(?:ONLY\s+)?(${NAME})`, 'gi');
     let tm: RegExpExecArray | null;
     while ((tm = re.exec(text))) {
       const t = tables.get(fullKey(tm[1])) ?? tables.get(shortKey(tm[1]));
       if (t && t.id !== owner) g.edge(owner, t.id, 'uses', g.line(ft, offset + tm.index));
+      if (!t) missing.push({ owner, name: tm[1], ft, pos: offset + tm.index + tm[0].length - tm[1].length });
       // FROM a, b, c
       if (/^FROM$/i.test(tm[0].split(/\s/)[0])) {
         const list = /^(?:\s*(?:AS\s+)?\w+)?(?:\s*,\s*([^\s,()]+)(?:\s+(?:AS\s+)?\w+)?)*/i.exec(text.slice(tm.index + tm[0].length));
@@ -210,6 +217,22 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
       routineCalls(mod.id, text, ft.starts[l], ft);
       tableRef(mod.id, text, ft.starts[l], ft);
     }
+  }
+  // tablas externas: usadas pero no creadas aquí (otra base, otro repositorio, migraciones de un ORM…)
+  const external = new Map<string, CodeNode>();
+  for (const ms of missing) {
+    const key = fullKey(ms.name);
+    const short = shortKey(ms.name);
+    if (ctes.has(short) || /^[@#:]/.test(short) || routines.has(key) || routines.has(short)) continue;
+    if (/^(dual|inserted|deleted|new|old|excluded|unnest|generate_series|lateral|values|select|set|only)$/.test(short)) continue;
+    if (/^(sys|information_schema|pg_catalog|mysql|performance_schema)\./.test(key)) continue;
+    let node = external.get(key) ?? external.get(short);
+    if (!node) {
+      const label = unquote(ms.name);
+      node = g.add(ms.ft, { name: label.split('.').pop()!, label, kind: 'record', start: ms.pos, end: ms.pos + ms.name.length, signature: `tabla externa ${label} (no se crea en los archivos analizados)`, exported: false, code: `-- tabla externa: ${label}` });
+      external.set(key, node);
+    }
+    g.edge(ms.owner, node.id, 'uses', g.line(ms.ft, ms.pos));
   }
   return g.result(files);
 }
