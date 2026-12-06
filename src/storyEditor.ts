@@ -4,7 +4,7 @@
  */
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { analyze, angularTemplateFiles, SourceFile } from './analyzer';
+import { analyze, angularTemplateFiles, htmlScriptFiles, SourceFile } from './analyzer';
 import { asksOnOpen, collectDependencies, depsLanguageOf, focusOnFile } from './dependencies';
 import { languageFor, postGraphRefined, readSource, revealInText, setupWebview } from './webviewHost';
 import { setActiveView } from './statusBar';
@@ -66,12 +66,14 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
       }
       // Angular: la plantilla (templateUrl) es parte del propio componente, se carga siempre
       const templates = document.uri.scheme === 'file' ? await angularTemplateFiles([main], readSource) : [];
+      // página HTML: sus <script src> locales se cargan siempre (de ellos se muestra solo lo que usa la página)
+      const scripts = document.uri.scheme === 'file' ? await htmlScriptFiles([main], readSource, root) : [];
       if (disposed || mine !== seq) return;
-      files = [...files, ...templates];
-      watched = new Set(templates.map((t) => t.path.toLowerCase()));
+      files = [...files, ...templates, ...scripts];
+      watched = new Set([...templates, ...scripts].map((t) => t.path.toLowerCase()));
       let graph = analyze(files);
       if (files.length > 1) graph = focusOnFile(graph, [filePath, ...templates.map((t) => t.path)]);
-      const meta = { title: fileName, mode: 'file' as const, canImportDeps, withDeps, depsCount: files.length - 1 - templates.length, mainFile: filePath };
+      const meta = { title: fileName, mode: 'file' as const, canImportDeps, withDeps, depsCount: files.length - 1 - templates.length - scripts.length, mainFile: filePath };
       void postGraphRefined(panel.webview, graph, meta, () => !disposed && mine === seq && document.uri.scheme === 'file' && !document.isDirty, focusLine);
     };
 

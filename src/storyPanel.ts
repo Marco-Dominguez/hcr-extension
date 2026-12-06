@@ -3,7 +3,7 @@
  * o código pegado.
  */
 import * as vscode from 'vscode';
-import { SourceFile, analyze, angularTemplateFiles } from './analyzer';
+import { SourceFile, analyze, angularTemplateFiles, htmlScriptFiles } from './analyzer';
 import { postGraph, postGraphRefined, readSource, revealInText, setupWebview, splitPasted } from './webviewHost';
 import { setActiveView } from './statusBar';
 
@@ -98,6 +98,8 @@ export class StoryPanel {
         await followProtoImports(files, decoder);
         // Angular: plantillas de los componentes (templateUrl)
         files.push(...(await angularTemplateFiles(files, readSource)));
+        // páginas HTML: sus <script src> locales
+        files.push(...(await htmlScriptFiles(files, readSource, (f) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(f))?.uri.fsPath)));
       },
     );
     this.files = files;

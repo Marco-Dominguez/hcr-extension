@@ -4,7 +4,7 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala** y **C / C++**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
+Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala** y **C / C++**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); páginas **HTML** (`.html`); scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
 La lista completa de extensiones está en `src/languages.json` (en el repositorio).
 
 ## Uso
@@ -50,6 +50,10 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
 - **Vue / Svelte / Astro**: el `<script>` (o el frontmatter de Astro) se analiza como TypeScript/JavaScript, con los mismos números de línea del archivo.
   Vue también admite la Options API (`methods`, `computed`, `watch` y `this.metodo()`). El template se muestra como un bloque
   «Componente · template» con flechas hacia las funciones que usa (eventos, interpolaciones, directivas) y hacia los componentes hijos.
+- **HTML**: cada página es un bloque «▶ página.html» con flechas hacia las funciones que llaman sus manejadores en línea
+  (`onclick`, `onsubmit`…), Alpine.js (`@click`, `x-on:`, `x-data`, `x-init`…) y htmx (`hx-on:`), y hacia el código de nivel superior de sus
+  `<script>`. Los `<script>` en línea se analizan como JavaScript con las líneas del .html, y los `<script src>` locales se cargan solos
+  (`/js/x.js` desde la raíz del workspace; los de CDN se ignoran). En la vista de la página, de esos scripts solo se muestra lo que usa.
 - **React** (y Preact, Solid, Next.js…): los componentes son funciones o clases de `.tsx` / `.jsx`; `<Hijo />` se dibuja como una llamada.
 - **Angular**: la plantilla de cada componente (`template:` en línea o el `.html` de `templateUrl`, que se carga solo) es un bloque
   «Componente · template» con flechas hacia los métodos de la clase que usa (`(click)`, `[prop]`, `{{ }}`, `*ngIf`, `@if`, `@for`, `@let`…),

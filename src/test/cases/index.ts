@@ -66,5 +66,6 @@ import * as scPat from './scala-patrones';
 import * as scTraits from './scala-traits';
 import * as deps from './dependencias';
 import * as angular from './angular';
+import * as html from './html';
 
-export const CASES: Array<{ title: string; run: () => void | Promise<void> }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg, sqlOver, sqlCode, cppPre, cppTpl, cppOver, cppAuto, cppNs, cppCb, cppRaw, scBraces, scBare, scImpl, scPat, scTraits, deps, angular];
+export const CASES: Array<{ title: string; run: () => void | Promise<void> }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg, sqlOver, sqlCode, cppPre, cppTpl, cppOver, cppAuto, cppNs, cppCb, cppRaw, scBraces, scBare, scImpl, scPat, scTraits, deps, angular, html];

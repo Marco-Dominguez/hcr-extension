@@ -1,7 +1,7 @@
 {
   "name": "horizontal-code-reader",
   "displayName": "HCR – Horizontal Code Reader",
-  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, JavaScript, C#, Python, Java, Go, PHP, Dart, Bash, PowerShell, GraphQL, Protobuf, Kotlin, Ruby, Rust, Elixir, Swift, SQL, Scala, C / C++, Vue, Svelte y Astro.",
+  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, JavaScript, C#, Python, Java, Go, PHP, Dart, Bash, PowerShell, GraphQL, Protobuf, Kotlin, Ruby, Rust, Elixir, Swift, SQL, Scala, C / C++, Vue, Svelte, Astro y HTML.",
   "version": "0.1.0",
   "publisher": "md",
   "license": "MIT",
@@ -39,7 +39,8 @@
     "cpp",
     "vue",
     "svelte",
-    "astro"
+    "astro",
+    "html"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [],
@@ -196,6 +197,9 @@
           },
           {
             "filenamePattern": "*.astro"
+          },
+          {
+            "filenamePattern": "*.html"
           }
         ]
       }
@@ -240,7 +244,7 @@
         {
           "command": "hrc.toggleView",
           "group": "navigation@-10",
-          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro)$/ || activeCustomEditorId == 'hrc.storyView'"
+          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro|html)$/ || activeCustomEditorId == 'hrc.storyView'"
         }
       ],
       "explorer/context": [
@@ -252,7 +256,7 @@
         {
           "command": "hrc.visualizeFiles",
           "group": "navigation@90",
-          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro)$/"
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro|html)$/"
         },
         {
           "command": "hrc.visualizeWithDependencies",
@@ -264,7 +268,7 @@
         {
           "command": "hrc.toggleView",
           "group": "navigation",
-          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro)$/"
+          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro|html)$/"
         }
       ],
       "commandPalette": [
@@ -283,7 +287,7 @@
         "command": "hrc.toggleView",
         "key": "ctrl+alt+h",
         "mac": "cmd+alt+h",
-        "when": "editorTextFocus && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro)$/ || activeCustomEditorId == 'hrc.storyView'"
+        "when": "editorTextFocus && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro|html)$/ || activeCustomEditorId == 'hrc.storyView'"
       }
     ],
     "configuration": {

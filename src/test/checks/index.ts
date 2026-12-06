@@ -8,6 +8,7 @@ import dart from './dart';
 import elixir from './elixir';
 import go from './go';
 import graphql from './graphql';
+import html from './html';
 import java from './java';
 import kotlin from './kotlin';
 import php from './php';
@@ -24,4 +25,4 @@ import swift from './swift';
 import typescript from './typescript';
 import vue from './vue';
 
-export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, cpp, csharp, dart, elixir, go, graphql, java, kotlin, php, powershell, protobuf, python, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };
+export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, cpp, csharp, dart, elixir, go, graphql, html, java, kotlin, php, powershell, protobuf, python, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };

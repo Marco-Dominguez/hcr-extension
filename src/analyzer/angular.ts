@@ -84,6 +84,14 @@ function decoratedClasses(file: SourceFile): Decorated[] {
   return out;
 }
 
+/** .html que algún componente de `files` usa como templateUrl (rutas absolutas en minúsculas). */
+export function angularTemplatePaths(files: SourceFile[]): Set<string> {
+  const out = new Set<string>();
+  for (const f of files)
+    if (isAngular(f)) for (const d of decoratedClasses(f)) if (d.templateUrl) out.add(path.resolve(path.dirname(f.path), d.templateUrl).toLowerCase());
+  return out;
+}
+
 const isAngular = (f: SourceFile) => /\.(m|c)?tsx?$/i.test(f.path) && /@(Component|Directive|Pipe)\s*\(/.test(f.text);
 
 /**

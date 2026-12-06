@@ -222,6 +222,7 @@
   "components": {
     "vue": "Vue",
     "svelte": "Svelte",
-    "astro": "Astro"
+    "astro": "Astro",
+    "html": "HTML"
   }
 }

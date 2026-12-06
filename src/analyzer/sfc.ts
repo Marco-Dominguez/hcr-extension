@@ -8,11 +8,15 @@
  * El template se representa como un bloque de entrada «template» con flechas hacia las
  * funciones del script que usa (eventos, interpolaciones) y hacia los componentes hijos.
  */
-import { CodeEdge, CodeGraph, CodeNode, EdgeSet, Language } from './model';
+import * as path from 'path';
+import { CodeEdge, CodeGraph, CodeNode, EdgeSet, Language, SourceFile } from './model';
 
-export type Framework = 'vue' | 'svelte' | 'astro';
+export type Framework = 'vue' | 'svelte' | 'astro' | 'html';
 
-export const COMPONENT_EXT = /\.(vue|svelte|astro)$/i;
+export const COMPONENT_EXT = /\.(vue|svelte|astro|html)$/i;
+
+/** `<script src>` local: ni URL absoluta ni de protocolo relativo. */
+const isLocalSrc = (src: string) => !!src && !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(src);
 
 export function frameworkOf(path: string): Framework | undefined {
   const m = COMPONENT_EXT.exec(path);
@@ -36,6 +40,8 @@ export interface ExtractedComponent {
   expressions: Region[];
   /** Etiquetas de componentes usadas en el template: nombre + posición. */
   tags: Array<{ name: string; pos: number }>;
+  /** Páginas HTML: `<script src="…">` locales (sin http/https ni //), con la posición de la etiqueta. */
+  scriptSrcs: Array<{ src: string; pos: number }>;
 }
 
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
@@ -83,12 +89,15 @@ export function extractComponent(path: string, text: string): ExtractedComponent
     }
   }
 
+  const scriptSrcs: Array<{ src: string; pos: number }> = [];
   SCRIPT_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = SCRIPT_RE.exec(text))) {
     const attrs = m[1];
     const bodyStart = m.index + m[0].indexOf('>') + 1;
     blocked.push({ start: m.index, end: m.index + m[0].length });
+    const src = attr(attrs, 'src');
+    if (framework === 'html' && src && isLocalSrc(src)) scriptSrcs.push({ src: src.split(/[?#]/)[0], pos: m.index });
     if (!isCodeScript(attrs)) continue;
     keep.push({ start: bodyStart, end: bodyStart + m[2].length });
     if (isTsScript(attrs)) ts = true;
@@ -140,13 +149,21 @@ export function extractComponent(path: string, text: string): ExtractedComponent
         const s = e.index + e[0].length - e[1].length + 1;
         add(s, s + v.length);
       }
+    } else if (framework === 'html') {
+      // manejadores en línea (onclick="…"), Alpine.js (@click, x-on:, x-data, x-init, :attr, x-model…) y htmx (hx-on:…)
+      const handler = /\s(on[a-z]+|@[\w:.\-]+|x-[\w:.\-]+|:[\w.\-]+|hx-on[\w:.\-]*)\s*=\s*("([^"]*)"|'([^']*)')/gi;
+      while ((e = handler.exec(t))) {
+        const v = e[3] ?? e[4] ?? '';
+        const s = e.index + e[0].length - e[2].length + 1;
+        add(s, s + v.length);
+      }
     } else {
       // {expresión} en Svelte y Astro (un nivel de llaves anidadas)
       const brace = /\{((?:[^{}]|\{[^{}]*\})*)\}/g;
       while ((e = brace.exec(t))) add(e.index + 1, e.index + 1 + e[1].length);
     }
     const tag = /<([A-Z][\w.]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?=[\s/>])/g;
-    while ((e = tag.exec(t))) if (!inBlocked(off + e.index)) tags.push({ name: e[1], pos: off + e.index });
+    if (framework !== 'html') while ((e = tag.exec(t))) if (!inBlocked(off + e.index)) tags.push({ name: e[1], pos: off + e.index });
   }
 
   return {
@@ -157,6 +174,7 @@ export function extractComponent(path: string, text: string): ExtractedComponent
     template,
     expressions,
     tags,
+    scriptSrcs,
   };
 }
 
@@ -187,6 +205,7 @@ export function addTemplateNodes(
   const edges = new EdgeSet();
   const added: CodeNode[] = [];
   const templateIdOf = new Map<string, string>(); // NombreComponente -> id
+  const pages = new Set<string>(); // páginas HTML con bloque
 
   for (const c of components) {
     if (!c.info.template) continue;
@@ -198,27 +217,45 @@ export function addTemplateNodes(
     const node: CodeNode = {
       id: `${c.path}#<template>`,
       name: '<template>',
-      label: `${componentName(c.path)} · template`,
+      label: c.info.framework === 'html' ? `▶ ${base}` : `${componentName(c.path)} · template`,
       kind: 'function',
       file: c.path,
       language: c.info.language,
       line,
       endLine,
       code: lines.join('\n').replace(/\s+$/, ''),
-      signature: `${base} — template (${c.info.framework})`,
+      signature: c.info.framework === 'html' ? `${base} — página HTML` : `${base} — template (${c.info.framework})`,
     };
     added.push(node);
-    templateIdOf.set(componentName(c.path), node.id);
+    if (c.info.framework === 'html') pages.add(node.id);
+    else templateIdOf.set(componentName(c.path), node.id);
   }
 
   for (const c of components) {
     const tid = `${c.path}#<template>`;
-    if (!templateIdOf.has(componentName(c.path))) continue;
-    // funciones del script del mismo archivo
+    const isPage = pages.has(tid);
+    if (!isPage && !templateIdOf.has(componentName(c.path))) continue;
+    // funciones del script del mismo archivo (en una página, también las de sus <script src> locales)
+    const key = (p: string) => path.resolve(p).toLowerCase();
+    const srcFiles = new Map(c.info.scriptSrcs.map((s) => [key(path.resolve(path.dirname(c.path), s.src)), s.pos]));
+    const own = (file: string) => file === c.path || (isPage && srcFiles.has(key(file)));
     const byName = new Map<string, string>();
     for (const n of graph.nodes) {
-      if (n.file !== c.path || n.name === '<module>') continue;
-      if (n.kind === 'function' || n.kind === 'method') byName.set(n.name, n.id);
+      if (!own(n.file) || n.name === '<module>') continue;
+      if (n.kind === 'function' || (n.kind === 'method' && !byName.has(n.name))) {
+        if (n.file === c.path || !byName.has(n.name)) byName.set(n.name, n.id);
+      }
+    }
+    if (isPage) {
+      // la página ejecuta el código de nivel superior de sus scripts (en línea y src)
+      const base = c.path.replace(/\\/g, '/').split('/').pop()!;
+      for (const n of graph.nodes) {
+        if (n.name !== '<module>') continue;
+        if (n.file === c.path) {
+          n.label = `${base} · <script>`;
+          edges.add(tid, n.id, 'call', n.line);
+        } else if (srcFiles.has(key(n.file))) edges.add(tid, n.id, 'call', lineAt(c.text, srcFiles.get(key(n.file))!));
+      }
     }
     for (const r of c.info.expressions) {
       const expr = c.text.slice(r.start, r.end);
@@ -245,4 +282,36 @@ export function addTemplateNodes(
   }
   graph.nodes.push(...added.filter((n) => connected.has(n.id)));
   graph.edges.push(...newEdges);
+}
+
+/**
+ * Páginas HTML: los `<script src="…">` locales que aún no están en la lista (`/js/app.js` se busca desde `root`).
+ * Nunca sale de `root`; `read` devuelve undefined si el archivo no existe.
+ */
+export async function htmlScriptFiles(
+  files: SourceFile[],
+  read: (file: string) => Promise<string | undefined>,
+  rootOf: (file: string) => string | undefined = () => undefined,
+): Promise<SourceFile[]> {
+  const key = (p: string) => path.resolve(p).toLowerCase();
+  const have = new Set(files.map((f) => key(f.path)));
+  const out: SourceFile[] = [];
+  for (const f of files) {
+    if (frameworkOf(f.path) !== 'html') continue;
+    const root = rootOf(f.path);
+    for (const s of extractComponent(f.path, f.text).scriptSrcs) {
+      if (!/\.(m|c)?[jt]sx?$/i.test(s.src)) continue;
+      const p = s.src.startsWith('/') ? (root ? path.join(root, s.src) : undefined) : path.resolve(path.dirname(f.path), s.src);
+      if (!p || have.has(key(p))) continue;
+      if (root) {
+        const rel = path.relative(root, p);
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      }
+      const text = await read(p);
+      if (text === undefined) continue;
+      have.add(key(p));
+      out.push({ path: p, text });
+    }
+  }
+  return out;
 }

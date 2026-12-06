@@ -1,4 +1,5 @@
-import { HTML_RE, addAngularTemplates } from './angular';
+import * as path from 'path';
+import { HTML_RE, addAngularTemplates, angularTemplatePaths } from './angular';
 import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
@@ -26,6 +27,7 @@ import { analyzeTypeScript } from './tsAnalyzer';
 
 export * from './model';
 export { angularTemplateFiles } from './angular';
+export { htmlScriptFiles } from './sfc';
 
 const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) => CodeGraph> = {
   typescript: analyzeTypeScript,
@@ -99,9 +101,10 @@ export function analyze(files: SourceFile[]): CodeGraph {
     groups.set(key, list);
   };
   const htmlFiles: SourceFile[] = [];
+  const ngTemplates = files.some((f) => HTML_RE.test(f.path)) ? angularTemplatePaths(files) : new Set<string>();
   for (const f of files) {
-    // .html: solo como plantilla de un componente de Angular (templateUrl)
-    if (HTML_RE.test(f.path)) {
+    // .html: plantilla de un componente de Angular (templateUrl); si no, una página (abajo, como componente)
+    if (HTML_RE.test(f.path) && (!frameworkOf(f.path) || ngTemplates.has(path.resolve(f.path).toLowerCase()))) {
       htmlFiles.push(f);
       continue;
     }
