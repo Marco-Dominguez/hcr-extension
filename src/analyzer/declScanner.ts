@@ -423,9 +423,9 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     for (const p of colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose))) declared.set(p.name, p.type);
     for (const lm of raw.matchAll(new RegExp(D.localRe.source, D.localRe.flags.includes('g') ? D.localRe.flags : D.localRe.flags + 'g')))
       if (lm[2]) declared.set(lm[1], lm[2]);
-    if (type) for (const fm of type.node.code.matchAll(/\b(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.<>?, ]+?)\s*(?=[=\n),]|$)/g)) if (!declared.has(fm[1])) declared.set(fm[1], fm[2]);
+    if (type) for (const fm of type.node.code.matchAll(/\b(?:val|var|let)\s+([A-Za-z_]\w*)\s*:\s*([\w.<>?, \[\]]+?)\s*(?=[=\n),{]|$)/g)) if (!declared.has(fm[1])) declared.set(fm[1], fm[2]);
     const elemOf = (t?: string) => {
-      const m = t && /^(?:Mutable)?(?:List|Set|Collection|Iterable|Sequence|Array|Flow|StateFlow)\s*<\s*(?:out\s+)?([\w.]+)/.exec(t.trim());
+      const m = t && (/^(?:Mutable)?(?:List|Set|Collection|Iterable|Sequence|Array|Flow|StateFlow)\s*<\s*(?:out\s+)?([\w.]+)/.exec(t.trim()) ?? /^\[\s*([\w.]+)\s*\]/.exec(t.trim()));
       return m && idx.type(m[1]) ? m[1] : undefined;
     };
     const typeOf = (name: string) => {
@@ -433,7 +433,7 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
       const t = locals.get(name) ?? (declared.has(name) ? mainTypeName(declared.get(name)!, idx) : undefined) ?? type?.fields.get(name);
       return t && idx.type(t) ? t : undefined;
     };
-    const re = /(?:\b(with)\s*\(\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\)|(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\??\.\s*([A-Za-z_]\w*)(?:\s*\([^(){}]*\))?)\s*\{(?:\s*([A-Za-z_]\w*)\s*(?::\s*[\w.<>?]+)?\s*->)?/g;
+    const re = /(?:\b(with)\s*\(\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\)|(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\??\.\s*([A-Za-z_]\w*)(?:\s*\([^(){}]*\))?)\s*\{(?:\s*\(?\s*([A-Za-z_]\w*)\s*(?::\s*[\w.<>?\[\]]+)?\s*\)?\s*(?:->|\bin\b))?/g;
     for (const m of raw.matchAll(re)) {
       const brace = (m.index ?? 0) + m[0].lastIndexOf('{');
       const close = matchClose(raw, brace);

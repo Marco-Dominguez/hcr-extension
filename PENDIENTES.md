@@ -152,7 +152,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Interfaz → implementación: `inventory.reserve()` apunta a `Inventory.reserve` y a cada clase que la implementa.
 
 ### Swift
-- [ ] Trailing closures y `$0`/`$1` solo resuelven nombres únicos; `.metodo` implícito (`.pending`) no se sigue.
+- [x] Trailing closures con `$0` o parámetro con nombre (`lines.map { $0.lineTotal() }`, `forEach { line in … }`) usan el tipo del elemento del arreglo declarado (`[OrderLine]`). Sin resolver: `$1`… y el miembro implícito `.pending` / `.make()`, que necesita el tipo esperado por el contexto (solo lo sabe el compilador; el modo exacto con SourceKit-LSP sí lo resuelve).
 - [ ] Protocol extensions con implementación por defecto y `where Self: …` no se distinguen.
 - [ ] Propiedades calculadas (`var x: T { … }`) con lógica se ven como campos, no como funciones.
 

@@ -31,6 +31,9 @@ export const SWIFT: DeclDialect = {
   selfType: 'Self',
   bareCallsAreMethods: true,
   exprBodies: false,
+  // closures: `$0` se lee como `it` (mismo largo) para tipar `items.map { $0.total() }` como en Kotlin
+  normalize: (body) => body.replace(/\$0(?!\w)/g, 'it'),
+  implicitParam: 'it',
   isPublic: (h) => /\b(public|open)\b/.test(h),
 };
 
