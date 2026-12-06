@@ -137,7 +137,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### GraphQL
 - [ ] Las directivas (`@auth`, `@deprecated`) y los escalares personalizados no se dibujan.
 - [ ] Operaciones con selección sobre uniones/interfaces sin `... on Tipo` no saben a qué tipo concreto apuntan.
-- [ ] Esquemas definidos en código (SDL dentro de strings `gql\`…\`` en TS/JS) no se analizan; solo archivos `.graphql` / `.gql`.
+- [x] Esquemas y operaciones dentro de `gql\`…\`` / `graphql\`…\`` en TS/JS se analizan como GraphQL (en su archivo y línea originales, junto al código TS).
 - [ ] Unir operaciones con los resolvers del backend (requiere entender el framework: Apollo, Hot Chocolate, graphql-go…).
 
 ### Protobuf

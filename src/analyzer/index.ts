@@ -45,6 +45,45 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */
+/**
+ * Contenido de los templates gql`…` / graphql`…` / gql(`…`) de un archivo TS/JS, con todo lo demás en blanco
+ * (mismo largo y mismas líneas, para que las posiciones apunten al archivo original). `${…}` se borra.
+ * Devuelve undefined si el archivo no tiene ninguno.
+ */
+export function extractGqlTemplates(text: string): string | undefined {
+  const re = /\b(?:gql|graphql)\s*(?:\(\s*)?`/g;
+  let out = '';
+  let last = 0;
+  let found = false;
+  const blankOut = (s: string) => s.replace(/[^\n]/g, ' ');
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const start = m.index + m[0].length;
+    let i = start;
+    let body = '';
+    while (i < text.length && text[i] !== '`') {
+      if (text[i] === '\\') {
+        body += '  ';
+        i += 2;
+      } else if (text[i] === '$' && text[i + 1] === '{') {
+        let depth = 0;
+        const s = i;
+        for (; i < text.length; i++) {
+          if (text[i] === '{') depth++;
+          else if (text[i] === '}' && --depth === 0) break;
+        }
+        i++;
+        body += blankOut(text.slice(s, i));
+      } else body += text[i++];
+    }
+    out += blankOut(text.slice(last, start)) + body;
+    last = i;
+    re.lastIndex = i + 1;
+    found = true;
+  }
+  return found ? out + blankOut(text.slice(last)) : undefined;
+}
+
 export function analyze(files: SourceFile[]): CodeGraph {
   const groups = new Map<Language, SourceFile[]>();
   const warnings: string[] = [];
@@ -69,6 +108,11 @@ export function analyze(files: SourceFile[]): CodeGraph {
     }
     // TS y JS comparten analizador (y pueden importarse entre sí)
     push(lang === 'javascript' ? 'typescript' : lang, { ...f, language: lang });
+    // esquemas y operaciones de GraphQL dentro de gql`…` / graphql`…`: van también al analizador de GraphQL
+    if (lang === 'typescript' || lang === 'javascript') {
+      const gql = extractGqlTemplates(f.text);
+      if (gql) push('graphql', { path: f.path, text: gql, language: 'graphql' });
+    }
   }
 
   const result: CodeGraph = { nodes: [], edges: [], files: files.map((f) => f.path), warnings };
@@ -79,6 +123,23 @@ export function analyze(files: SourceFile[]): CodeGraph {
     } catch (e) {
       warnings.push(`Error analizando ${lang}: ${e instanceof Error ? e.message : String(e)}`);
       continue;
+    }
+    // un mismo archivo puede aportar bloques a dos analizadores (TS + gql`…`): ids sin choques
+    const taken = new Set(result.nodes.map((n) => n.id));
+    const renamed = new Map<string, string>();
+    for (const n of g.nodes)
+      if (taken.has(n.id)) {
+        let id = `${n.id}~${lang}`;
+        for (let i = 2; taken.has(id); i++) id = `${n.id}~${lang}${i}`;
+        renamed.set(n.id, id);
+        n.id = id;
+      }
+    if (renamed.size) {
+      for (const n of g.nodes) if (n.parent && renamed.has(n.parent)) n.parent = renamed.get(n.parent);
+      for (const e of g.edges) {
+        e.from = renamed.get(e.from) ?? e.from;
+        e.to = renamed.get(e.to) ?? e.to;
+      }
     }
     result.nodes.push(...g.nodes);
     result.edges.push(...g.edges);
