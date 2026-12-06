@@ -11,6 +11,7 @@ import { addSqlLinks } from './sqlLinks';
 import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
 import { analyzeKotlin } from './kotlinAnalyzer';
+import { analyzeLua } from './luaAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
 import { analyzePhp } from './phpAnalyzer';
 import { analyzePowerShell } from './powershellAnalyzer';
@@ -50,6 +51,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   rust: analyzeRust,
   elixir: analyzeElixir,
   swift: analyzeSwift,
+  lua: analyzeLua,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

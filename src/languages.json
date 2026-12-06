@@ -217,6 +217,15 @@
         "cuda-cpp",
         "objective-cpp"
       ]
+    },
+    "lua": {
+      "name": "Lua",
+      "extensions": [
+        "lua"
+      ],
+      "vscodeIds": [
+        "lua"
+      ]
     }
   },
   "components": {
