@@ -45,7 +45,11 @@ function nodeAt(byFile: Map<string, CodeNode[]>, file: string, line: number): Co
   return best;
 }
 
-export async function refineWithCallHierarchy(input: CodeGraph, token?: vscode.CancellationToken): Promise<RefineResult> {
+export async function refineWithCallHierarchy(
+  input: CodeGraph,
+  token?: vscode.CancellationToken,
+  onProgress?: (done: number, total: number) => void,
+): Promise<RefineResult> {
   // copia: los rangos de los nodos pueden corregirse con los símbolos del documento
   const graph: CodeGraph = { ...input, nodes: input.nodes.map((n) => ({ ...n })) };
   const flow = graph.nodes.filter((n) => FLOW_KINDS.has(n.kind) && n.name !== '<module>' && !ALREADY_EXACT.has(n.language));
@@ -96,8 +100,10 @@ export async function refineWithCallHierarchy(input: CodeGraph, token?: vscode.C
   }
 
   const exactEdges = new Map<string, CodeEdge[]>();
+  let done = 0;
   for (const node of flow) {
     if (token?.isCancellationRequested) break;
+    onProgress?.(done++, flow.length);
     const doc = await openDoc(node.file);
     if (!doc) continue;
     const pos = namePosition(doc, node);

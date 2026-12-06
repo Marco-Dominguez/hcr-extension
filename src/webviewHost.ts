@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { refineWithCallHierarchy } from './lsp';
-import { CodeGraph, LANGUAGES, Language, SUPPORTED_FILE_RE, SourceFile, detectLanguage, guessLanguage, languageFromVscodeId } from './analyzer';
+import { CodeGraph, FLOW_KINDS, LANGUAGES, Language, SUPPORTED_FILE_RE, SourceFile, detectLanguage, guessLanguage, languageFromVscodeId } from './analyzer';
 import { buildHtml, makeNonce } from './webviewHtml';
 
 export const SUPPORTED_EXT = SUPPORTED_FILE_RE;
@@ -68,14 +68,44 @@ export async function postGraphRefined(
   for (const delay of [0, 3000, 8000, 20000]) {
     if (delay) await new Promise((res) => setTimeout(res, delay));
     if (!isCurrent()) return;
-    const r = await refineWithCallHierarchy(graph);
-    if (!isCurrent()) return;
+    const r = await refineWithProgress(graph, delay === 0);
+    if (!r || !isCurrent()) return;
     if (r.exactNodes) {
       postGraph(webview, r.graph, meta);
       return;
     }
     if (!r.queried) return; // nada que consultar (p. ej. solo TypeScript)
   }
+}
+
+/** Muchas funciones = muchas consultas: con más de este número se muestra una notificación cancelable. */
+const LARGE_REFINE = 60;
+
+async function refineWithProgress(graph: CodeGraph, firstTry: boolean) {
+  const flow = graph.nodes.filter((n) => FLOW_KINDS.has(n.kind)).length;
+  const large = flow > LARGE_REFINE && firstTry;
+  let cancelled = false;
+  const r = await vscode.window.withProgress(
+    {
+      location: large ? vscode.ProgressLocation.Notification : vscode.ProgressLocation.Window,
+      title: 'HRC: resolviendo llamadas con la extensión del lenguaje',
+      cancellable: large,
+    },
+    async (progress, token) => {
+      let last = 0;
+      const res = await refineWithCallHierarchy(graph, token, (done, total) => {
+        const pct = Math.floor((done / total) * 100);
+        if (pct > last) {
+          progress.report({ increment: pct - last, message: `${done} de ${total} funciones` });
+          last = pct;
+        }
+      });
+      cancelled = token.isCancellationRequested;
+      return res;
+    },
+  );
+  // cancelado: se publica lo que se alcanzó a resolver y no se reintenta
+  return cancelled ? (r.exactNodes ? r : undefined) : r;
 }
 
 /** Abre un archivo en un editor de texto y selecciona el rango indicado. */
