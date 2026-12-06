@@ -103,10 +103,69 @@ export async function refineWithCallHierarchy(graph: CodeGraph, token?: vscode.C
     exactEdges.set(node.id, edges);
   }
 
-  if (!exactEdges.size) return result;
-  result.exactNodes = exactEdges.size;
+  // Respaldo sin jerarquía de llamadas: «ir a la definición» en cada llamada heurística
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const redirected = new Map<CodeEdge, CodeEdge>();
+  for (const e of graph.edges) {
+    if (token?.isCancellationRequested) break;
+    if (e.kind !== 'call' || exactEdges.has(e.from) || typeof e.line !== 'number') continue;
+    const from = byId.get(e.from);
+    const to = byId.get(e.to);
+    if (!from || !to || ALREADY_EXACT.has(from.language)) continue;
+    const doc = await openDoc(from.file);
+    if (!doc || e.line >= doc.lineCount) continue;
+    const pos = callPosition(doc.lineAt(e.line).text, to, e.line);
+    if (!pos) continue;
+    const target = await definitionNode(doc.uri, pos, byFile, fileKey);
+    if (!target) continue;
+    redirected.set(e, { ...e, to: target.id, exact: true });
+  }
+
+  if (!exactEdges.size && !redirected.size) return result;
+  result.exactNodes = exactEdges.size + new Set([...redirected.keys()].map((e) => e.from)).size;
   // las llamadas de las funciones resueltas se reemplazan; el resto (usos de tipos, herencia, miembros) se conserva
-  const kept = graph.edges.filter((e) => !(e.kind === 'call' && exactEdges.has(e.from)));
-  result.graph = { ...graph, edges: [...kept, ...[...exactEdges.values()].flat()] };
+  const kept = graph.edges.filter((e) => !(e.kind === 'call' && exactEdges.has(e.from))).map((e) => redirected.get(e) ?? e);
+  // dos llamadas heurísticas pueden acabar en el mismo destino: se unen
+  const merged = new Map<string, CodeEdge>();
+  for (const e of [...kept, ...[...exactEdges.values()].flat()]) {
+    const k = `${e.from}|${e.to}|${e.kind}`;
+    const prev = merged.get(k);
+    if (prev) merged.set(k, { ...prev, count: prev.count + e.count, exact: prev.exact || e.exact });
+    else merged.set(k, e);
+  }
+  result.graph = { ...graph, edges: [...merged.values()].filter((e) => e.from !== e.to || e.kind === 'call') };
   return result;
+}
+
+/** Columna del nombre llamado en la línea de la llamada (`obj.reserve(`, `new Foo(`, `Foo::new(`). */
+function callPosition(text: string, to: CodeNode, line: number): vscode.Position | undefined {
+  const names = to.kind === 'constructor' ? [to.label.split(/::|\.|#/).slice(-2)[0]] : [to.name];
+  for (const name of names) {
+    const re = new RegExp(`(?<![\\w$])${name.replace(/[$^.*+?()[\]{}|\\]/g, '\\$&')}\\s*[(<{]`);
+    const m = re.exec(text);
+    if (m) return new vscode.Position(line, m.index);
+  }
+  return undefined;
+}
+
+async function definitionNode(
+  uri: vscode.Uri,
+  pos: vscode.Position,
+  byFile: Map<string, CodeNode[]>,
+  fileKey: (p: string) => string,
+): Promise<CodeNode | undefined> {
+  let defs: Array<vscode.Location | vscode.LocationLink> | undefined;
+  try {
+    defs = await vscode.commands.executeCommand<Array<vscode.Location | vscode.LocationLink>>('vscode.executeDefinitionProvider', uri, pos);
+  } catch {
+    return undefined;
+  }
+  for (const d of defs ?? []) {
+    const target = 'targetUri' in d ? d.targetUri : d.uri;
+    const range = 'targetUri' in d ? d.targetSelectionRange ?? d.targetRange : d.range;
+    if (target.scheme !== 'file') continue;
+    const n = nodeAt(byFile, fileKey(target.fsPath), range.start.line);
+    if (n) return n;
+  }
+  return undefined;
 }

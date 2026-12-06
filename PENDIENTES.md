@@ -63,8 +63,8 @@ Hoy los analizadores de C#, Java, Go, PHP, Dart y Python son heurísticos: leen 
 VS Code ya entiende el código gracias a las extensiones de cada lenguaje (Java de Red Hat, gopls, Intelephense,
 Dart/Flutter, C# Dev Kit, Pylance), y otras extensiones pueden pedirle esa información con comandos.
 
-- [ ] Usar la jerarquía de llamadas: `vscode.prepareCallHierarchy` + `vscode.provideOutgoingCalls` / `vscode.provideIncomingCalls`.
-- [ ] Usar `vscode.executeDefinitionProvider` para resolver tipos de campos, parámetros y receptores.
+- [x] Usar la jerarquía de llamadas: `vscode.prepareCallHierarchy` + `vscode.provideOutgoingCalls` / `vscode.provideIncomingCalls`.
+- [x] Usar `vscode.executeDefinitionProvider` para resolver tipos de campos, parámetros y receptores.
 - [ ] Usar `vscode.executeDocumentSymbolProvider` para obtener clases, métodos y rangos exactos.
 - [ ] Respaldo: si no hay extensión del lenguaje (o aún está indexando), usar el analizador heurístico actual.
 - [ ] Indicar en la vista qué modo se usó (exacto o aproximado) y quitar «· aprox.» de las aristas exactas.
