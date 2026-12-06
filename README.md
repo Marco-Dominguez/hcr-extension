@@ -5,7 +5,7 @@ Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; 
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
 Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala** y **C / C++**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
-La lista completa de extensiones está en [src/languages.json](src/languages.json).
+La lista completa de extensiones está en `src/languages.json` (en el repositorio).
 
 ## Uso
 
