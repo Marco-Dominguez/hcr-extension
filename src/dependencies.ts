@@ -12,16 +12,21 @@
  */
 import * as path from 'path';
 import { CodeGraph, SourceFile } from './analyzer/model';
+import { templateEngineOf } from './analyzer/serverTemplates';
+import { templateDependencies } from './templateDeps';
 
-export type DepsLanguage = 'typescript' | 'cpp' | 'protobuf' | 'rust';
+export type DepsLanguage = 'typescript' | 'cpp' | 'protobuf' | 'rust' | 'template';
 
 const TS_EXT = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'vue', 'svelte', 'astro'];
 const CPP_EXT = ['c', 'h', 'cpp', 'cc', 'cxx', 'hpp', 'hh', 'hxx'];
 
 /** Extensiones (con punto) donde la vista ofrece «Importar dependencias». */
-export const DEPS_EXTENSIONS = [...TS_EXT, ...CPP_EXT, 'proto', 'rs'].map((e) => `.${e}`);
+// (las plantillas .html de Django y .blade.php se reconocen por su contenido / nombre completo)
+export const DEPS_EXTENSIONS = [...TS_EXT, ...CPP_EXT, 'proto', 'rs', 'cshtml', 'razor', 'jinja', 'jinja2', 'j2', 'twig', 'html'].map((e) => `.${e}`);
 
-export function depsLanguageOf(file: string): DepsLanguage | undefined {
+/** `text` hace falta para reconocer una plantilla de Django con extensión .html. */
+export function depsLanguageOf(file: string, text = ''): DepsLanguage | undefined {
+  if (templateEngineOf(file, text)) return 'template';
   const ext = path.extname(file).slice(1).toLowerCase();
   if (TS_EXT.includes(ext)) return 'typescript';
   if (CPP_EXT.includes(ext)) return 'cpp';
@@ -44,6 +49,8 @@ export interface DepsOptions {
   maxFiles?: number;
   /** Archivos más grandes se omiten (código generado). */
   maxBytes?: number;
+  /** Archivos del workspace que cumplen un glob (plantillas: buscar quién las nombra). */
+  find?: (glob: string) => Promise<string[]>;
 }
 
 const inside = (root: string | undefined, file: string) => {
@@ -57,6 +64,7 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace
 
 /** Especificadores que importa un archivo, según su lenguaje. */
 export function importSpecifiers(lang: DepsLanguage, text: string): string[] {
+  if (lang === 'template') return []; // las plantillas tienen su propio buscador (templateDeps.ts)
   const src = stripComments(text);
   const out: string[] = [];
   if (lang === 'typescript') {
@@ -141,12 +149,13 @@ function rustCrateRoot(from: string, root: string | undefined): string | undefin
   return undefined;
 }
 
-const DEPTH: Record<DepsLanguage, number> = { typescript: 1, cpp: 2, protobuf: 3, rust: 1 };
+const DEPTH: Record<DepsLanguage, number> = { typescript: 1, cpp: 2, protobuf: 3, rust: 1, template: 1 };
 
 /** Archivos del proyecto que importa `main` (sin incluirlo), hasta la profundidad de su lenguaje. */
 export async function collectDependencies(main: SourceFile, opts: DepsOptions): Promise<SourceFile[]> {
-  const lang = depsLanguageOf(main.path);
+  const lang = depsLanguageOf(main.path, main.text);
   if (!lang) return [];
+  if (lang === 'template') return templateDependencies(main, opts);
   const maxFiles = opts.maxFiles ?? 40;
   const maxBytes = opts.maxBytes ?? 512 * 1024;
   const key = (p: string) => path.resolve(p).toLowerCase();
@@ -184,7 +193,7 @@ export async function collectDependencies(main: SourceFile, opts: DepsOptions): 
  * Deja el archivo principal completo y, de las dependencias, solo lo que usa directamente (llamadas, tipos,
  * herencia) más los contenedores de lo que queda (la clase de un método), con las aristas entre lo que queda.
  */
-export function focusOnFile(graph: CodeGraph, mainPath: string | string[]): CodeGraph {
+export function focusOnFile(graph: CodeGraph, mainPath: string | string[], opts: { callers?: boolean } = {}): CodeGraph {
   // el archivo y lo que es parte de él (la plantilla .html de un componente de Angular)
   const mains = new Set((Array.isArray(mainPath) ? mainPath : [mainPath]).map((p) => path.resolve(p).toLowerCase()));
   const isMain = (file: string) => mains.has(path.resolve(file).toLowerCase());
@@ -193,6 +202,8 @@ export function focusOnFile(graph: CodeGraph, mainPath: string | string[]): Code
   const keep = new Set(main);
   // solo un salto desde el archivo (lo que usan las dependencias entre sí no se añade)
   for (const e of graph.edges) if (main.has(e.from) && byId.has(e.to) && e.kind !== 'member') keep.add(e.to);
+  // plantillas: también quién las muestra (el controlador que hace `return View()`)
+  if (opts.callers) for (const e of graph.edges) if (main.has(e.to) && byId.has(e.from) && e.kind !== 'member') keep.add(e.from);
   // contenedores (clase de un método, también la del propio archivo cuando está en el .h)
   for (const id of [...keep]) {
     let p = byId.get(id)?.parent;

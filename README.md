@@ -55,7 +55,9 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
   `<script>`. Los `<script>` en línea se analizan como JavaScript con las líneas del .html, y los `<script src>` locales se cargan solos
   (`/js/x.js` desde la raíz del workspace; los de CDN se ignoran). En la vista de la página, de esos scripts solo se muestra lo que usa.
 - **Plantillas de servidor**: cada vista es un bloque «▶ vista» enlazado en las dos direcciones (el método que la muestra la llama, y ella
-  llama a lo que usa). Se ven completas al visualizar la carpeta del proyecto (los controladores y modelos están en otros archivos).
+  llama a lo que usa). Se ven completas al visualizar la carpeta del proyecto; abierta sola, el botón **Importar dependencias** (o el menú
+  contextual «con dependencias») trae lo necesario: parciales, componentes e includes, el controlador o código que la muestra, el tipo de
+  `@model` / `@inject`, las rutas que usa y sus acciones, los modelos con los métodos que llama, y los filtros y tags propios.
   - **Razor / Blazor** (`.cshtml`, `.razor`): `return View()` / `PartialView("x")` → `Views/Controlador/Acción.cshtml` (o `Shared`), view components
     → `Components/X/Default.cshtml`; desde la vista: `@Model.Metodo()` (tipo de `@model`), `@inject`, `asp-action` / `asp-controller`,
     `Url.Action`, `Html.ActionLink`, `asp-page-handler`, `<partial>`, `Html.PartialAsync`, `Component.InvokeAsync`, `<vc:x>`. En Blazor, el C# de

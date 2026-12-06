@@ -39,7 +39,15 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     const fileName = document.uri.path.split('/').pop() ?? document.uri.path;
     const filePath = document.uri.scheme === 'file' ? document.uri.fsPath : document.uri.toString();
     // «Importar dependencias»: solo archivos del disco en lenguajes con imports que se puedan seguir
-    const canImportDeps = document.uri.scheme === 'file' && !!depsLanguageOf(filePath);
+    const canImportDeps = document.uri.scheme === 'file' && !!depsLanguageOf(filePath, document.getText());
+    const isTemplate = depsLanguageOf(filePath, document.getText()) === 'template';
+    /** Plantillas: buscar en el workspace quién las nombra (respeta hrc.exclude). */
+    const find = async (glob: string) => {
+      const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+      if (!folder) return [];
+      const exclude = vscode.workspace.getConfiguration('hrc').get<string>('exclude') || undefined;
+      return (await vscode.workspace.findFiles(new vscode.RelativePattern(folder, glob), exclude, 400)).map((u) => u.fsPath);
+    };
     const root = () => vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath;
     const mainSource = (): SourceFile => ({ path: filePath, text: document.getText(), language: languageFor(document) });
 
@@ -56,7 +64,7 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
       const main = mainSource();
       let files = [main];
       if (withDeps && canImportDeps) {
-        const deps = await collectDependencies(main, { read: readSource, root: root() });
+        const deps = await collectDependencies(main, { read: readSource, root: root(), find });
         if (disposed || mine !== seq) return;
         if (!deps.length && announce) {
           withDeps = false;
@@ -72,7 +80,7 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
       files = [...files, ...templates, ...scripts];
       watched = new Set([...templates, ...scripts].map((t) => t.path.toLowerCase()));
       let graph = analyze(files);
-      if (files.length > 1) graph = focusOnFile(graph, [filePath, ...templates.map((t) => t.path)]);
+      if (files.length > 1) graph = focusOnFile(graph, [filePath, ...templates.map((t) => t.path)], { callers: isTemplate });
       const meta = { title: fileName, mode: 'file' as const, canImportDeps, withDeps, depsCount: files.length - 1 - templates.length - scripts.length, mainFile: filePath };
       void postGraphRefined(panel.webview, graph, meta, () => !disposed && mine === seq && document.uri.scheme === 'file' && !document.isDirty, focusLine);
     };

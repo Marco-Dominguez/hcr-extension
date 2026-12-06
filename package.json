@@ -282,7 +282,7 @@
         {
           "command": "hrc.visualizeWithDependencies",
           "group": "navigation@91",
-          "when": "!explorerResourceIsFolder && resourceExtname in hrc.depsExtensions"
+          "when": "!explorerResourceIsFolder && (resourceExtname in hrc.depsExtensions || resourceFilename =~ /\\.blade\\.php$/)"
         }
       ],
       "editor/title/context": [

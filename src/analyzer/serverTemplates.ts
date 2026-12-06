@@ -300,6 +300,49 @@ function viewKeys(t: { file: SourceFile; engine: Engine }): string[] {
   return [p];
 }
 
+/** Lo que una plantilla nombra fuera de sí misma (para buscar sus dependencias sin analizar todo el proyecto). */
+export interface TemplateSummary {
+  engine: Engine;
+  /** Nombres con los que el código la muestra: 'orders.index', 'shop/cart.html', '_Summary'… */
+  keys: string[];
+  views: string[];
+  components: string[];
+  viewComponents: string[];
+  controllers: string[];
+  routes: string[];
+  filters: string[];
+  tags: string[];
+  /** Blade: métodos llamados con `->`; Razor: tipo de @model y de los @inject */
+  methods: string[];
+  types: string[];
+}
+
+export function templateSummary(file: SourceFile): TemplateSummary | undefined {
+  const engine = templateEngineOf(file.path, file.text);
+  if (!engine) return undefined;
+  const node = { language: languageOf(engine, file.path) } as CodeNode;
+  const t: Template = { file, engine, node, refs: [], injects: new Map(), macros: [], imports: new Map(), fromImports: new Map() };
+  if (engine === 'razor') razorRefs(t);
+  else if (engine === 'blade') bladeRefs(t);
+  else jinjaRefs(t);
+  const of = <K extends Ref['t']>(k: K) => t.refs.filter((r): r is Extract<Ref, { t: K }> => r.t === k);
+  const uniq = (a: Array<string | undefined>) => [...new Set(a.filter((x): x is string => !!x))];
+  const folder = baseName(path.dirname(file.path));
+  return {
+    engine,
+    keys: engine === 'razor' ? [baseName(file.path).replace(/\.\w+$/, '')] : viewKeys(t),
+    views: uniq([...of('view').map((r) => r.name), ...[...t.imports.values()], ...[...t.fromImports.values()].map((v) => v.view)]),
+    components: uniq(of('component').map((r) => r.name)),
+    viewComponents: uniq(of('viewComponent').map((r) => r.name)),
+    controllers: uniq([...of('action').map((r) => r.controller ?? folder), ...of('classMethod').map((r) => r.cls)]),
+    routes: uniq(of('route').map((r) => r.name)),
+    filters: uniq(of('filter').map((r) => r.name)),
+    tags: uniq(of('tag').map((r) => r.name)),
+    methods: uniq(of('call').filter((r) => r.chain[0] === '*').map((r) => r.chain[1])),
+    types: uniq([t.model, ...t.injects.values()]),
+  };
+}
+
 export function addServerTemplates(graph: CodeGraph, templates: Array<{ file: SourceFile; engine: Engine }>, sources: SourceFile[]): void {
   if (!templates.length) return;
   const edges = new EdgeSet();
