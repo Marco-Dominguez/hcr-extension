@@ -92,6 +92,9 @@ function functionMacros(src: string): Array<{ name: string; params: string[]; st
   return out;
 }
 
+/** métodos de contenedores, iteradores y punteros inteligentes que devuelven (un acceso a) el elemento */
+const ELEMENT_METHODS = new Set(['begin', 'end', 'cbegin', 'cend', 'rbegin', 'rend', 'front', 'back', 'at', 'find', 'data', 'get', 'value', 'lock', 'top', 'lower_bound', 'upper_bound']);
+
 const CONTROL = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'sizeof', 'alignof', 'decltype', 'static_assert', 'defined', 'do', 'else']);
 const QUALIFIERS = /\b(?:static|inline|virtual|explicit|constexpr|consteval|friend|extern|const|volatile|unsigned|signed|struct|class|enum|union|typename|mutable|register|thread_local|override|final|noexcept|[A-Z_]+_API)\b/g;
 
@@ -347,6 +350,8 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   const pending: Array<{ node: CodeNode; f: FuncDecl; type?: TypeInfo }> = [];
   const defined = new Set<string>();
   const ctorsOf = new Map<string, string[]>();
+  /** método/función -> tipo del proyecto que devuelve */
+  const retOf = new Map<string, string>();
   for (const f of funcs) {
     const type = f.owner ? idx.type(f.owner, f.ft.file) : undefined;
     const name = f.isCtor && type ? 'constructor' : f.name;
@@ -427,6 +432,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   }
 
   // --- métodos declarados y no definidos (virtuales puros, o definidos en archivos no analizados)
+  const pendingRet: Array<{ id: string; ret: string }> = [];
   const mentions: Array<{ owner: string; text: string; file: string; line: number; kind?: 'uses' | 'extends' | 'implements' }> = [];
   for (const t of types) {
     const info = t.info!;
@@ -445,11 +451,16 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       idx.nodes.set(node.id, node);
       info.methods.set(d.name, [...(info.methods.get(d.name) ?? []), node.id]);
       mentions.push({ owner: node.id, text: cleanType(d.params + ' ' + d.ret), file: t.ft.file, line: node.line });
+      pendingRet.push({ id: node.id, ret: d.ret });
     }
     for (const fd of t.fields) mentions.push({ owner: info.node.id, text: cleanType(fd.type), file: t.ft.file, line: g.line(t.ft, fd.pos) });
   }
 
   idx.finalize();
+  for (const pr of pendingRet) {
+    const t = mainTypeName(cleanType(pr.ret), idx);
+    if (t && idx.type(t)) retOf.set(pr.id, t);
+  }
   for (const t of types)
     for (const b of t.bases) {
       const bt = idx.type(b);
@@ -532,7 +543,10 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   const resultType = new Map<string, string>();
   for (const { node, f } of pending) {
     const t = mainTypeName(cleanType(f.ret), idx);
-    if (t && idx.type(t)) resultType.set(node.name, t);
+    if (t && idx.type(t)) {
+      resultType.set(node.name, t);
+      retOf.set(node.id, t);
+    }
   }
   for (const { node, f, type } of pending) {
     const raw = f.ft.masked.slice(f.bodyStart, f.bodyEnd);
@@ -587,6 +601,44 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       let t: string | undefined = parts[0] === 'this' ? type?.node.name : locals.get(parts[0]) ?? (type ? idx.fieldType(type.node.name, parts[0]) : undefined);
       for (const p of parts.slice(1)) t = t ? idx.fieldType(t, p) : undefined;
       if (t && idx.type(t)) locals.set(lm[1], t);
+    }
+    const exprType = (expr: string): string | undefined => {
+      const parts = expr.split(/\s*\.\s*/).filter(Boolean);
+      let t: string | undefined = parts[0] === 'this' ? type?.node.name : locals.get(parts[0]) ?? (type ? idx.fieldType(type.node.name, parts[0]) : undefined);
+      for (const p of parts.slice(1)) t = t ? idx.fieldType(t, p) : undefined;
+      return t && idx.type(t) ? t : undefined;
+    };
+    // auto x = repo.find(1) / this->items_.begin() / xs.front() / xs[0]: tipo de retorno del método, o el
+    // elemento si es un método de contenedor/iterador/puntero inteligente sobre una colección de un tipo del proyecto
+    const autoCall = /\bauto\s*[*&]*\s*([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*?)\s*(?:\.\s*([A-Za-z_]\w*)\s*\(|(\[))/g;
+    while ((lm = autoCall.exec(body))) {
+      if (locals.has(lm[1])) continue;
+      const recv = exprType(lm[2]);
+      if (!recv) continue;
+      if (lm[4]) {
+        const op = idx.findMethod(recv, 'operator[]');
+        locals.set(lm[1], (op.length && retOf.get(op[0])) || recv);
+        continue;
+      }
+      const m = idx.findMethod(recv, lm[3]);
+      const rt = m.map((id) => retOf.get(id)).find(Boolean);
+      if (rt) locals.set(lm[1], rt);
+      else if (!m.length && ELEMENT_METHODS.has(lm[3])) locals.set(lm[1], recv);
+    }
+    // lambdas: `[&](const Order& o) { … }`; con `auto` toma el elemento de la colección del algoritmo
+    // (`std::for_each(xs.begin(), xs.end(), [](auto& o) { … })`)
+    const lambdaRe = /\[[^\[\]]*\]\s*\(([^()]*)\)/g;
+    while ((lm = lambdaRe.exec(body))) {
+      const stmt = body.slice(Math.max(body.lastIndexOf(';', lm.index), body.lastIndexOf('{', lm.index), body.lastIndexOf('}', lm.index)) + 1, lm.index);
+      const coll = [...stmt.matchAll(/([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*\.\s*c?r?begin\s*\(|(?:ranges\s*\.\s*\w+|views\s*\.\s*\w+)\s*\(\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)/g)].pop();
+      const elem = coll ? exprType(coll[1] ?? coll[2]) : undefined;
+      for (const p of splitTopLevel(lm[1])) {
+        const pm = /([A-Za-z_]\w*)\s*$/.exec(p.trim());
+        if (!pm) continue;
+        const tdecl = p.trim().slice(0, pm.index);
+        const tt = /\bauto\b/.test(tdecl) ? elem : mainTypeName(cleanType(tdecl), idx);
+        if (tt && idx.type(tt)) locals.set(pm[1], tt);
+      }
     }
     const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: ['this'], file: f.ft.file };
     // variables (parámetros y campos) cuyo tipo es un parámetro de plantilla: `T& shape`, `T item_;`
