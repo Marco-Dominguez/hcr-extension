@@ -124,6 +124,14 @@ function scalaDialect(classNames: Set<string>): DeclDialect {
     afterIndex: (idx, types) => {
       for (const t of types) {
         if (!t.info) continue;
+        // un trait con métodos implementados o valores (`def f = …`, `val x = …`) es un mixin, no una interfaz:
+        // se dibuja como clase (su firma sigue diciendo `trait`)
+        if (t.kw === 'trait' && t.info.node.kind === 'interface') {
+          let code = t.info.node.code;
+          for (let k = 0; k < 4; k++) code = code.replace(/\([^()]*\)/g, '');
+          const lines = code.split('\n').slice(1);
+          if (lines.some((l) => /^\s*(?:(?:override|final|protected|private|lazy|implicit|inline)(?:\[[^\]]*\])?\s+)*(?:def|val|var|given)\b[^\n]*?[={]/.test(l))) t.info.node.kind = 'class';
+        }
         // `implicit class RichOrder(o: Order) { def summary … }`: sus métodos se usan sobre Order
         if (/\bimplicit\s+class\b/.test(t.srcHeader)) {
           const target = idx.type(mainTypeName(/\(\s*(?:val\s+)?\w+\s*:\s*([\w.]+)/.exec(t.header)?.[1] ?? ''));
