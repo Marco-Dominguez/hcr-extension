@@ -67,7 +67,7 @@ Dart/Flutter, C# Dev Kit, Pylance), y otras extensiones pueden pedirle esa infor
 - [x] Usar `vscode.executeDefinitionProvider` para resolver tipos de campos, parámetros y receptores.
 - [x] Usar `vscode.executeDocumentSymbolProvider` para obtener clases, métodos y rangos exactos.
 - [x] Respaldo: si no hay extensión del lenguaje (o aún está indexando), usar el analizador heurístico actual.
-- [ ] Indicar en la vista qué modo se usó (exacto o aproximado) y quitar «· aprox.» de las aristas exactas.
+- [x] Indicar en la vista qué modo se usó (exacto o aproximado) y quitar «· aprox.» de las aristas exactas.
 - [ ] Mostrar progreso y permitir cancelar en carpetas grandes (es una consulta por llamada).
 - [ ] Guardar en caché los resultados por archivo y versión del documento.
 

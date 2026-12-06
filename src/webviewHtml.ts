@@ -50,6 +50,7 @@ ${p.styleTag}
   <div id="progress" class="progress" role="progressbar" aria-label="Analizando"><div></div></div>
   <div id="toolbar" role="toolbar" aria-label="Herramientas de la historia">
     <span class="title" id="title"></span>
+    <span class="mode-badge hidden" id="modeBadge"></span>
     <button class="tb" id="toggleBtn" title="Volver a la vista de texto (Ctrl+Alt+H)">${icon('text')}<span>Texto</span></button>
     <button class="tb" id="folderBtn" title="Visualizar toda la carpeta de este archivo">${icon('folder')}<span>Carpeta</span></button>
     <button class="tb primary hidden" id="pasteBtn" title="Pegar código para analizar">${icon('paste')}<span>Pegar código</span></button>

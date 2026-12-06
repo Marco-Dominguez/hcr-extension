@@ -121,6 +121,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   flex-wrap: wrap;
   z-index: 5;
 }
+#toolbar .mode-badge { font-size: 11px; padding: 1px 6px; margin-right: 8px; border-radius: 9px; white-space: nowrap; border: 1px solid var(--vscode-panel-border, rgba(128,128,128,.35)); color: var(--vscode-descriptionForeground); }
+#toolbar .mode-badge.exact { color: var(--vscode-testing-iconPassed, #73c991); border-color: currentColor; }
 #toolbar .title { font-weight: 600; margin-right: 8px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #toolbar .sep { width: 1px; height: 16px; background: var(--border); margin: 0 6px; }
 #toolbar .grow { flex: 1; min-width: 12px; }

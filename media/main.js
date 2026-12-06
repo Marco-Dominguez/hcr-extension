@@ -821,7 +821,7 @@
       p.dataset.base = baseMarker(e.kind);
       p.setAttribute('marker-end', `url(#${baseMarker(e.kind)})`);
       const title = document.createElementNS(SVGNS, 'title');
-      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ` · línea ${e.line + 1}` : ''}${e.count > 1 ? ` (×${e.count})` : ''}${fromN.language !== 'typescript' && fromN.language !== 'javascript' ? ' · aprox.' : ''}`;
+      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ` · línea ${e.line + 1}` : ''}${e.count > 1 ? ` (×${e.count})` : ''}${!e.exact && fromN.language !== 'typescript' && fromN.language !== 'javascript' ? ' · aprox.' : ''}${e.exact ? ' · exacta' : ''}`;
       p.appendChild(title);
       svg.appendChild(p);
     }
@@ -1719,6 +1719,22 @@
     meta = { ...meta, ...m, config: { ...meta.config, ...(m && m.config) } };
     titleEl.textContent = meta.title || '';
     titleEl.title = meta.title || '';
+    {
+      // modo de análisis: exacto (compilador / extensión del lenguaje), mixto o aproximado (heurístico)
+      const badge = $('#modeBadge');
+      const heur = graph.nodes.some((n) => n.language !== 'typescript' && n.language !== 'javascript');
+      const calls = graph.edges.filter((e) => e.kind === 'call');
+      const exact = calls.filter((e) => e.exact).length;
+      const mode = !heur ? 'exact' : exact === 0 ? 'approx' : exact === calls.length ? 'exact' : 'mixed';
+      badge.textContent = mode === 'exact' ? 'exacto' : mode === 'mixed' ? 'mixto' : 'aproximado';
+      badge.className = 'mode-badge' + (mode === 'exact' ? ' exact' : '') + (graph.nodes.length ? '' : ' hidden');
+      badge.title =
+        mode === 'exact'
+          ? 'Llamadas resueltas por el compilador o por la extensión del lenguaje'
+          : mode === 'mixed'
+            ? `${exact} de ${calls.length} llamadas resueltas por la extensión del lenguaje; el resto, por el analizador heurístico`
+            : 'Llamadas deducidas por el analizador heurístico (instala la extensión del lenguaje para resolverlas con exactitud)';
+    }
     document.body.dataset.mode = meta.mode;
     $('#toggleBtn').classList.toggle('hidden', meta.mode !== 'file');
     $('#folderBtn').classList.toggle('hidden', meta.mode !== 'file');
