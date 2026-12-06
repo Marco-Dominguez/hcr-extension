@@ -10,6 +10,7 @@ import django from './django';
 import elixir from './elixir';
 import go from './go';
 import graphql from './graphql';
+import groovy from './groovy';
 import html from './html';
 import java from './java';
 import kotlin from './kotlin';
@@ -30,4 +31,4 @@ import swift from './swift';
 import typescript from './typescript';
 import vue from './vue';
 
-export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, go, graphql, html, java, kotlin, lua, objc, php, powershell, protobuf, python, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };
+export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, go, graphql, groovy, html, java, kotlin, lua, objc, php, powershell, protobuf, python, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };

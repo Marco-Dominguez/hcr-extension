@@ -236,6 +236,17 @@
         "objective-c",
         "objective-cpp"
       ]
+    },
+    "groovy": {
+      "name": "Groovy",
+      "extensions": [
+        "groovy",
+        "gvy",
+        "gradle"
+      ],
+      "vscodeIds": [
+        "groovy"
+      ]
     }
   },
   "components": {
