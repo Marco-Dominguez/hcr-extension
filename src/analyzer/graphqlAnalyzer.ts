@@ -59,9 +59,25 @@ export function analyzeGraphql(files: SourceFile[]): CodeGraph {
 
   const named = (t: string) => /[A-Za-z_]\w*/.exec(t)?.[0];
 
+  /** Directivas declaradas (`directive @auth(requires: Role) on FIELD_DEFINITION`) y dónde se usan. */
+  const directives = new Map<string, CodeNode>();
+  const directiveUses: Array<{ ft: FileText; pos: number; name: string; type: string }> = [];
+
   for (const f of files) {
     const ft = fileText(f, maskGraphql);
     const m = ft.masked;
+    for (const d of m.matchAll(/(^|\n)([ \t]*)directive\s+@([A-Za-z_]\w*)[^\n]*/g)) {
+      const start = (d.index ?? 0) + d[1].length + d[2].length;
+      let end = (d.index ?? 0) + d[0].length;
+      const paren = m.indexOf('(', start);
+      if (paren >= 0 && paren < end) end = Math.max(end, m.indexOf('\n', matchClose(m, paren)) < 0 ? m.length : m.indexOf('\n', matchClose(m, paren)));
+      if (directives.has(d[3])) continue;
+      const node = g.add(ft, { name: `@${d[3]}`, kind: 'type', start, end, signature: ft.src.slice(start, end).replace(/\s+/g, ' ').trim() });
+      directives.set(d[3], node);
+      // tipos de sus argumentos
+      const args = paren >= 0 && paren < end ? m.slice(paren + 1, matchClose(m, paren)) : '';
+      for (const a of args.matchAll(/:\s*\[?\s*([A-Za-z_]\w*)/g)) refs.push({ owner: node.id, type: a[1], line: g.line(ft, start), kind: 'uses' });
+    }
     const re = /(^|\n)[ \t]*(?:(extend)\s+)?(type|interface|input|enum|union|scalar|schema|query|mutation|subscription|fragment)\b([^{=\n]*)(=|\{)?/g;
     let mm: RegExpExecArray | null;
     while ((mm = re.exec(m))) {
@@ -82,6 +98,8 @@ export function analyzeGraphql(files: SourceFile[]): CodeGraph {
         end += tail.length;
       }
       const line = g.line(ft, start);
+      const isOp = kw === 'query' || kw === 'mutation' || kw === 'subscription' || kw === 'fragment';
+      for (const d of m.slice(start, end).matchAll(/@([A-Za-z_]\w*)/g)) directiveUses.push({ ft, pos: start + (d.index ?? 0), name: d[1], type: isOp ? '' : name });
 
       if (kw === 'query' || kw === 'mutation' || kw === 'subscription' || kw === 'fragment') {
         if (open < 0) {
@@ -95,6 +113,11 @@ export function analyzeGraphql(files: SourceFile[]): CodeGraph {
         if (kw === 'fragment') fragments.set(name, node);
         re.lastIndex = end;
         continue;
+      }
+      if (kw === 'scalar' && name && !types.has(name)) {
+        // escalar personalizado: bloque propio en el carril de datos
+        const node = g.add(ft, { name, kind: 'type', start, end: start + mm[0].trim().length, signature: `scalar ${name}` });
+        types.set(name, { node, fields: new Map(), ft });
       }
       if (kw === 'schema' || kw === 'scalar' || !name) {
         re.lastIndex = end;
@@ -140,6 +163,12 @@ export function analyzeGraphql(files: SourceFile[]): CodeGraph {
   for (const r of refs) {
     const target = types.get(r.type);
     if (target && !BUILTIN.has(r.type)) g.edge(r.owner, target.node.id, r.kind, r.line);
+  }
+  // `@auth` en un tipo, campo u operación -> usa la directiva
+  for (const u of directiveUses) {
+    const d = directives.get(u.name);
+    const owner = types.get(u.type)?.node ?? ops.find((o) => o.ft === u.ft && o.node.line <= g.line(u.ft, u.pos) && g.line(u.ft, u.pos) <= o.node.endLine)?.node;
+    if (d && owner && owner.id !== d.id) g.edge(owner.id, d.id, 'uses', g.line(u.ft, u.pos));
   }
 
   // Operaciones: recorrer la selección con los tipos del esquema

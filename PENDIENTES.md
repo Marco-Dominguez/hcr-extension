@@ -135,7 +135,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Un nombre de función usado como argumento (`Write-Host Get-Order`, `Get-Help Save-Order`) no cuenta como llamada: solo la posición de comando (inicio, `|`, `(`, `=`, `{`…). Cubierto con un caso de prueba.
 
 ### GraphQL
-- [ ] Las directivas (`@auth`, `@deprecated`) y los escalares personalizados no se dibujan.
+- [x] Directivas declaradas (`directive @auth(…) on …`) y escalares personalizados (`scalar DateTime`) tienen bloque; los tipos, campos y operaciones que los usan apuntan a ellos. Las directivas propias de GraphQL (`@deprecated`, `@include`, `@skip`) no se dibujan.
 - [ ] Operaciones con selección sobre uniones/interfaces sin `... on Tipo` no saben a qué tipo concreto apuntan.
 - [x] Esquemas y operaciones dentro de `gql\`…\`` / `graphql\`…\`` en TS/JS se analizan como GraphQL (en su archivo y línea originales, junto al código TS).
 - [ ] Unir operaciones con los resolvers del backend (requiere entender el framework: Apollo, Hot Chocolate, graphql-go…).
