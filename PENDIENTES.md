@@ -157,7 +157,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Propiedades calculadas (`var total: Double { … }`, también con `get { }`) son bloques como funciones y su acceso sin paréntesis (`cart.total`) cuenta como llamada; las que solo tienen `willSet`/`didSet` siguen siendo campos.
 
 ### Rust
-- [ ] Macros (`vec!`, `println!`, macros propias) no se expanden; llamadas dentro de macros declarativas pueden perderse.
+- [x] Macros propias: cada `macro_rules! x` es un bloque, `x!(…)` es una llamada y las funciones que usan sus reglas cuentan desde la macro; lo que va en los argumentos de `println!`/`vec!` también cuenta. No se expanden (las macros procedurales y lo que generan siguen sin verse).
 - [ ] Genéricos con bounds (`fn f<T: Inventory>(x: T)`) y `impl Trait` en retornos: el receptor se toma del primer identificador.
 - [x] Trait objects (`dyn Inventory`): la llamada apunta al método del trait y a cada `impl Trait for Tipo`.
 - [ ] Inferencia de tipos de `let` sin anotación solo funciona con `Tipo::new(...)` / `Tipo { … }`; closures y `?` encadenados pierden el tipo.
