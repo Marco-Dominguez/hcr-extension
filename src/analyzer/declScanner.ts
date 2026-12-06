@@ -476,14 +476,45 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     return out;
   }
 
+  /** `<T: A + B, U>` y `where T: A` de una cabecera de función -> T -> A (solo tipos del proyecto). */
+  function genericBounds(header: string): Map<string, string> {
+    const out = new Map<string, string>();
+    const parts: string[] = [];
+    const gen = /^[^(]*?[<[]([^()]*)[>\]]\s*\(/.exec(header);
+    if (gen) parts.push(...splitTopLevel(gen[1]));
+    const wh = /\bwhere\b([^{]*)$/.exec(header);
+    if (wh) parts.push(...splitTopLevel(wh[1]));
+    for (const p of parts) {
+      const m = /^\s*([A-Z]\w*)\s*(?::|<:)\s*(.+)$/.exec(p);
+      if (!m) continue;
+      const b = m[2].split(/[+&]/).map((x) => mainTypeName(cleanType(x), idx)).find((x) => x && idx.type(x));
+      if (b) out.set(m[1], b);
+    }
+    return out;
+  }
+  /** función libre -> tipo que devuelve (`-> impl Inventory`, `-> Box<dyn Inventory>`, `-> Order`, `-> Result<Order, E>`). */
+  const returnTypes = new Map<string, string>();
+  for (const { node, f, type } of pending) {
+    if (type) continue;
+    const ret = /(?:->|\)\s*:)\s*([^{=]+)$/.exec(f.header);
+    if (!ret) continue;
+    const r = ret[1].replace(/\bwhere\b[\s\S]*$/, '').trim();
+    const inner = /^(?:Result|Option|Box|Rc|Arc)\s*<\s*(?:dyn\s+)?([^,>]+)/.exec(r)?.[1] ?? r;
+    const t = mainTypeName(cleanType(inner), idx);
+    if (t && idx.type(t)) returnTypes.set(node.name, t);
+  }
+
   for (const { node, f, type } of pending) {
     const raw = f.ft.masked.slice(f.bodyStart, f.bodyEnd);
     const body = D.normalize ? D.normalize(raw) : raw;
     const locals = new Map<string, string>();
     // `Self::new()` / `Self.x()` se resuelven como el tipo actual
     if (D.selfType && type) locals.set(D.selfType, type.node.name);
+    // genéricos con restricción: `fn f<T: Inventory>(x: T)`, `where T: Inventory`, `<T : Foo>` -> T se lee como su bound
+    const bounds = genericBounds(f.header);
+    const unbound = (t: string) => (bounds.size ? t.replace(/\b[A-Z]\w*\b/g, (x) => bounds.get(x) ?? x) : t);
     for (const p of colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose))) {
-      const t = mainTypeName(p.type.replace(/&|\bmut\b|\bdyn\b|\bimpl\b|\binout\b/g, ' '), idx);
+      const t = mainTypeName(unbound(p.type).replace(/&|\bmut\b|\bdyn\b|\bimpl\b|\binout\b/g, ' '), idx);
       if (t) locals.set(p.name, t);
     }
     D.localRe.lastIndex = 0;
@@ -498,6 +529,9 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
           const tn = init[1] === D.selfType && type ? type.node.name : init[1];
           if (idx.type(tn)) t = tn;
         }
+        // `let inv = make_inventory();` con `fn make_inventory() -> impl Inventory` (o `-> Box<dyn Inventory>`, `-> Order`)
+        const call = !t && /^\s*(?:await\s+|try[?!]?\s+)?([a-z_]\w*)\s*\(/.exec(lm[3] ?? '');
+        if (call) t = returnTypes.get(call[1]);
       }
       if (t && idx.type(t)) locals.set(lm[1], t);
       addTypeMentions(idx, g.edges, node.id, lm[2] ?? '', f.ft.file, g.line(f.ft, f.bodyStart + lm.index));
