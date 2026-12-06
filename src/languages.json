@@ -214,8 +214,7 @@
       "vscodeIds": [
         "cpp",
         "c",
-        "cuda-cpp",
-        "objective-cpp"
+        "cuda-cpp"
       ]
     },
     "lua": {
@@ -225,6 +224,17 @@
       ],
       "vscodeIds": [
         "lua"
+      ]
+    },
+    "objc": {
+      "name": "Objective-C",
+      "extensions": [
+        "m",
+        "mm"
+      ],
+      "vscodeIds": [
+        "objective-c",
+        "objective-cpp"
       ]
     }
   },

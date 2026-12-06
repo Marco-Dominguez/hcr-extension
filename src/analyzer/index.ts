@@ -12,6 +12,7 @@ import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
 import { analyzeKotlin } from './kotlinAnalyzer';
 import { analyzeLua } from './luaAnalyzer';
+import { analyzeObjc, isObjcHeader } from './objcAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
 import { analyzePhp } from './phpAnalyzer';
 import { analyzePowerShell } from './powershellAnalyzer';
@@ -52,6 +53,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   elixir: analyzeElixir,
   swift: analyzeSwift,
   lua: analyzeLua,
+  objc: analyzeObjc,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */
@@ -127,7 +129,9 @@ export function analyze(files: SourceFile[]): CodeGraph {
       if (info.hasScript) push('typescript', { path: f.path, text: info.script, language: info.language });
       continue;
     }
-    const lang = f.language ?? detectLanguage(f.path);
+    let lang = f.language ?? detectLanguage(f.path);
+    // un .h de Objective-C (@interface, @protocol) va con el .m
+    if (lang === 'cpp' && /\.h$/i.test(f.path) && isObjcHeader(f.text)) lang = 'objc';
     if (!lang) {
       warnings.push(`Lenguaje no soportado: ${f.path}`);
       continue;
