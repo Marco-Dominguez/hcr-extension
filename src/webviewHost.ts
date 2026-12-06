@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { refineWithCallHierarchy } from './lsp';
 import { recordStatus } from './statusBar';
+import { activeTokenColors } from './themeColors';
 import { CodeGraph, FLOW_KINDS, LANGUAGES, Language, SUPPORTED_FILE_RE, SourceFile, detectLanguage, guessLanguage, languageFromVscodeId } from './analyzer';
 import { buildHtml, makeNonce } from './webviewHtml';
 
@@ -47,7 +48,10 @@ export function postGraph(
   void webview.postMessage({
     type: 'graph',
     graph,
-    meta: { ...meta, config: { codeLinesPerBlock: cfg.codeLinesPerBlock, showFunctionTypeUsage: cfg.showFunctionTypeUsage, maxBlockWidth: cfg.maxBlockWidth } },
+    meta: {
+      ...meta,
+      config: { codeLinesPerBlock: cfg.codeLinesPerBlock, showFunctionTypeUsage: cfg.showFunctionTypeUsage, maxBlockWidth: cfg.maxBlockWidth, tokenColors: activeTokenColors() ?? null },
+    },
     focusLine,
   });
 }

@@ -52,6 +52,7 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('hrc')) update();
       }),
+      vscode.window.onDidChangeActiveColorTheme(() => update()),
       panel.webview.onDidReceiveMessage(async (msg) => {
         switch (msg?.type) {
           case 'ready': {

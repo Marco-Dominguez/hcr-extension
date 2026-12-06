@@ -212,5 +212,5 @@ Lo más que se puede hacer es mostrar todas las opciones posibles, como ya ocurr
 
 - [ ] Verificar dentro de VS Code que `Ctrl+F` llega al webview y que el ancho de las tarjetas usa la fuente del editor.
 - [x] Contribución a la barra de estado (archivo actual / modo de análisis).
-- [ ] Colores de sintaxis tomados del tema activo.
+- [x] Colores de sintaxis tomados del tema activo (scopes TextMate del JSON del tema; si no se puede leer, paleta Dark+/Light+).
 - [ ] Lenguajes que faltan: ver la sección 0.

@@ -50,6 +50,7 @@ export class StoryPanel {
       );
     }
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('hrc') && this.post(), null, this.disposables);
+    vscode.window.onDidChangeActiveColorTheme(() => this.files.length && this.post(), null, this.disposables);
   }
 
   private async onMessage(msg: any) {

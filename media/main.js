@@ -1718,6 +1718,12 @@
     progress(false);
     graph = g;
     meta = { ...meta, ...m, config: { ...meta.config, ...(m && m.config) } };
+    // colores de sintaxis del tema activo (si no se pudieron leer, queda la paleta Dark+/Light+)
+    for (const k of ['kw', 'ctrl', 'str', 'com', 'num', 'type', 'fn', 'var']) {
+      const c = meta.config.tokenColors && meta.config.tokenColors[k];
+      if (c) document.documentElement.style.setProperty('--t-' + k, c);
+      else document.documentElement.style.removeProperty('--t-' + k);
+    }
     titleEl.textContent = meta.title || '';
     titleEl.title = meta.title || '';
     {
