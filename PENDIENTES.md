@@ -2,6 +2,44 @@
 
 Mejoras planeadas para HCR – Horizontal Code Reader. Marca con `[x]` lo que se vaya terminando.
 
+## 0. Lenguajes
+
+Soportados desde el inicio: **TypeScript**, **JavaScript**, **C#** y **Python**.
+
+### Backend
+
+| Hecho | Lenguaje | Uso típico | Dificultad |
+|:---:|---|---|---|
+| [x] | **Java** | Spring, empresarial | Baja: sintaxis casi igual a C#, se reutiliza el motor común |
+| [ ] | **Kotlin** | Spring, Android, Ktor | Media: funciones de extensión, lambdas y propiedades |
+| [x] | **Go** | APIs, microservicios | Baja: sintaxis simple, métodos con receptor explícito |
+| [x] | **PHP** | Laravel, WordPress, Symfony | Baja–media: `$this->`, `::`, namespaces |
+| [ ] | **Ruby** | Rails | Media: llamadas sin paréntesis y mucha metaprogramación |
+| [ ] | **Rust** | Servicios de alto rendimiento | Media: `impl`, traits, macros |
+| [ ] | **C / C++** | Sistemas, módulos nativos | Alta: headers, plantillas y sobrecargas |
+| [ ] | **Scala** | Akka, Play, datos | Alta: sintaxis muy flexible |
+| [ ] | **Elixir** | Phoenix | Media: módulos y pipes `\|>` |
+| [x] | **Dart** | Flutter (móvil y web) | Baja: muy parecido a Java/TS |
+| [ ] | **Swift** | iOS, Vapor | Media |
+
+### Frontend
+
+| Hecho | Formato | Qué implica | Dificultad |
+|:---:|---|---|---|
+| [x] | **Vue (`.vue`)** | Extraer el `<script>` y pasarlo al analizador de TS/JS | Baja |
+| [x] | **Svelte (`.svelte`)** | Lo mismo que Vue | Baja |
+| [x] | **Astro (`.astro`)** | El frontmatter es TS | Baja |
+| [x] | **JSX / TSX** | Ya estaba soportado | — |
+
+### Datos y scripts
+
+| Hecho | Lenguaje | Qué se visualizaría | Dificultad |
+|:---:|---|---|---|
+| [ ] | **SQL** (procedimientos, funciones) | Qué procedimiento llama a cuál y qué tablas usa | Media |
+| [ ] | **Bash / PowerShell** | Funciones y llamadas en scripts de despliegue | Baja |
+| [ ] | **GraphQL** | Tipos y relaciones del esquema (solo el carril de datos) | Baja |
+| [ ] | **Protobuf** | Mensajes y servicios | Baja |
+
 ## 1. Resolución exacta con las extensiones de lenguaje de VS Code (prioridad alta)
 
 Hoy los analizadores de C#, Java, Go, PHP, Dart y Python son heurísticos: leen el texto y adivinan a qué apunta cada llamada.
@@ -60,15 +98,15 @@ Lo más que se puede hacer es mostrar todas las opciones posibles, como ya ocurr
 
 ## 4. Organización del código
 
-- [ ] Separar `src/analyzer/csharpAnalyzer.ts`, que hoy contiene C#, Java, Dart y PHP:
+- [x] Separar C#, Java, Dart y PHP, que compartían `csharpAnalyzer.ts`:
   - `braceParser.ts`: el motor común (bloques por llaves, tipos, miembros, resolución de llamadas).
   - `csharpAnalyzer.ts`, `javaAnalyzer.ts`, `dartAnalyzer.ts`, `phpAnalyzer.ts`: cada uno con su enmascarado,
     su forma de cabeceras y sus reglas propias (constructores, `$this->`, getters…), sin `if (lenguaje === …)` en el motor.
-  - Pruebas por lenguaje en archivos separados.
+- [ ] Pruebas por lenguaje en archivos separados (hoy están todas en `src/test/run.ts`).
 
 ## 5. Otros pendientes de la vista
 
 - [ ] Verificar dentro de VS Code que `Ctrl+F` llega al webview y que el ancho de las tarjetas usa la fuente del editor.
 - [ ] Contribución a la barra de estado (archivo actual / modo de análisis).
 - [ ] Colores de sintaxis tomados del tema activo.
-- [ ] Más lenguajes de dificultad media: Kotlin, Ruby, Rust, Elixir, Swift; y de datos: SQL, Bash/PowerShell, GraphQL, Protobuf.
+- [ ] Lenguajes que faltan: ver la sección 0.

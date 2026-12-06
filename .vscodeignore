@@ -9,3 +9,5 @@ tsconfig.json
 esbuild.mjs
 preview.html
 .gitignore
+PENDIENTES.md
+*.vsix

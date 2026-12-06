@@ -1,6 +1,9 @@
-import { analyzeCSharp, analyzeDart, analyzeJava, analyzePhp } from './csharpAnalyzer';
+import { analyzeCSharp } from './csharpAnalyzer';
+import { analyzeDart } from './dartAnalyzer';
 import { analyzeGo } from './goAnalyzer';
+import { analyzeJava } from './javaAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
+import { analyzePhp } from './phpAnalyzer';
 import { analyzePython } from './pythonAnalyzer';
 import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } from './sfc';
 import { analyzeTypeScript } from './tsAnalyzer';
