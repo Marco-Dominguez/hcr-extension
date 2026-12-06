@@ -79,6 +79,8 @@ interface Mod {
   end: number;
   aliases: Map<string, string>;
   functions: Map<string, CodeNode>;
+  /** `use X`: módulos cuyo `__using__` inyecta funciones */
+  uses: string[];
 }
 
 export function analyzeElixir(files: SourceFile[]): CodeGraph {
@@ -117,7 +119,8 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
       const node = g.add(ft, { name: fm.name.split('.').pop()!, label: fm.name, kind, start: fm.start, end: fm.end, signature, exported: true, code: g.code(ft, fm.start, fm.end) });
       if (fm.proto) implementsOf.push({ mod: fm.name, iface: fm.proto, line: node.line });
       for (const bm of m.slice(fm.start, fm.end).matchAll(/@behaviour\s+([A-Z][\w.]*)/g)) implementsOf.push({ mod: fm.name, iface: bm[1], line: node.line });
-      const mod: Mod = { name: fm.name, node, ft, start: fm.start, end: fm.end, aliases: new Map(), functions: new Map() };
+      const mod: Mod = { name: fm.name, node, ft, start: fm.start, end: fm.end, aliases: new Map(), functions: new Map(), uses: [] };
+      for (const um of m.slice(fm.start, fm.end).matchAll(/(?:^|\n)[ \t]*use\s+([A-Z][\w.]*)/g)) mod.uses.push(um[1]);
       modules.push(mod);
       byName.set(fm.name, mod);
       // alias A.B / alias A.B, as: C / alias A.{B, C}
@@ -169,7 +172,8 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
       // el cuerpo empieza justo después del nombre (así la cabecera no cuenta como llamada a sí misma)
       const afterName = fm2.index + fm2[0].length - fm2[3].length;
       bodies.push({ node: mod.functions.get(name)!, mod, ft, start: afterName, end });
-      fre.lastIndex = Math.max(fre.lastIndex, end);
+      // dentro de `__using__` se siguen buscando las funciones del `quote` (las que se inyectan con `use`)
+      if (name !== '__using__') fre.lastIndex = Math.max(fre.lastIndex, end);
     }
   }
 
@@ -189,8 +193,21 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
       const modName = m[1] ?? m[3];
       const fn = m[2] ?? m[4];
       const target = modName ? resolveModule(b.mod, modName) : b.mod;
-      const node = target?.functions.get(fn);
+      let node = target?.functions.get(fn);
+      // sin módulo y no es propia: funciones inyectadas por `use X` (definidas en el `quote` del `__using__` de X)
+      if (!node && !modName)
+        for (const u of b.mod.uses) {
+          const um = resolveModule(b.mod, u);
+          node = um?.functions.has('__using__') ? um.functions.get(fn) : undefined;
+          if (node) break;
+        }
       if (node) g.edge(b.node.id, node.id, 'call', g.line(b.ft, b.start + m.index));
+    }
+    // GenServer / Agent: `GenServer.call(__MODULE__, msg)` -> handle_call del módulo destino (cast -> handle_cast)
+    for (const gm of text.matchAll(/\bGenServer\.(call|cast|start_link|start)\(\s*(__MODULE__|[A-Z][\w.]*)/g)) {
+      const dest = resolveModule(b.mod, gm[2]);
+      const cb = dest?.functions.get(gm[1] === 'call' ? 'handle_call' : gm[1] === 'cast' ? 'handle_cast' : 'init');
+      if (cb && cb.id !== b.node.id) g.edge(b.node.id, cb.id, 'call', g.line(b.ft, b.start + (gm.index ?? 0)));
     }
     // `apply(Mod, :fun, args)` / `Kernel.apply(__MODULE__, :fun, [x])` con módulo y átomo escritos tal cual
     for (const am of text.matchAll(/(?<![\w.:])(?:Kernel\.)?apply\(\s*(__MODULE__|[A-Z][\w.]*)\s*,\s*:([a-z_]\w*[?!]?)/g)) {
@@ -205,6 +222,12 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
   }
   // protocolos y behaviours: el módulo implementa la interfaz y cada función del protocolo (o `@callback`)
   // llama a la del mismo nombre en cada implementación (como con las interfaces de los otros lenguajes)
+  // `use X` con un `__using__` propio: el módulo extiende a X
+  for (const mod of modules)
+    for (const u of mod.uses) {
+      const um = resolveModule(mod, u);
+      if (um && um !== mod) g.edge(mod.node.id, um.node.id, 'extends', mod.node.line);
+    }
   for (const im of implementsOf) {
     const mod = byName.get(im.mod);
     const iface = mod && resolveModule(mod, im.iface);
