@@ -1,0 +1,243 @@
+/**
+ * SQL (T-SQL, PL/pgSQL, MySQL, PL/SQL de forma aproximada).
+ * - Tablas y vistas van al carril de datos; las claves foráneas (`REFERENCES`) y las tablas
+ *   que lee una vista son flechas «usa».
+ * - Procedimientos, funciones y triggers van al carril de flujo: `EXEC`/`CALL`/`PERFORM proc`
+ *   y `funcion(...)` son llamadas; `FROM`/`JOIN`/`INTO`/`UPDATE`/`DELETE FROM`/`MERGE` marcan
+ *   las tablas que usan. Un trigger usa la tabla sobre la que se define.
+ * - Las sentencias sueltas del script forman el bloque «▶ archivo.sql».
+ * Los nombres no distinguen mayúsculas y se resuelven con o sin esquema (`dbo.Orders` = `Orders`).
+ */
+import { FileText, GraphBuilder, fileText, linesOutside } from './graphBuilder';
+import { blank } from './heuristic';
+import { CodeGraph, CodeNode, SourceFile } from './model';
+
+/** Comentarios `--` y `/* *\/` y literales '…' en blanco; identificadores "…", […] y `…` se conservan. */
+export function maskSql(src: string): string {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === '-' && src[i + 1] === '-') {
+      const e = src.indexOf('\n', i);
+      const end = e < 0 ? n : e;
+      out += blank(src.slice(i, end));
+      i = end;
+    } else if (c === '/' && src[i + 1] === '*') {
+      const e = src.indexOf('*/', i + 2);
+      const end = e < 0 ? n : e + 2;
+      out += blank(src.slice(i, end));
+      i = end;
+    } else if (c === "'") {
+      let j = i + 1;
+      while (j < n) {
+        if (src[j] === "'" && src[j + 1] === "'") j += 2;
+        else if (src[j] === "'") break;
+        else j++;
+      }
+      const end = Math.min(n, j + 1);
+      out += "'" + blank(src.slice(i + 1, end - 1)) + (end - 1 > i ? "'" : '');
+      i = end;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+/** Nombre de objeto, con esquema opcional y comillas de cualquier dialecto. */
+const NAME = String.raw`(?:(?:"[^"\n]+"|\[[^\]\n]+\]|` + '`[^`\\n]+`' + String.raw`|[A-Za-z_#@][\w$#@]*)\s*\.\s*)*(?:"[^"\n]+"|\[[^\]\n]+\]|` + '`[^`\\n]+`' + String.raw`|[A-Za-z_#@][\w$#@]*)`;
+
+const unquote = (s: string) => s.replace(/["`\[\]\s]/g, '');
+const shortKey = (s: string) => unquote(s).split('.').pop()!.toLowerCase();
+const fullKey = (s: string) => unquote(s).toLowerCase();
+
+const CREATE_RE = new RegExp(
+  String.raw`(?:^|\n)[ \t]*(?:CREATE|ALTER)\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:(?:GLOBAL|LOCAL)\s+)?(?:TEMP(?:ORARY)?\s+|UNLOGGED\s+|MATERIALIZED\s+|CONSTRAINT\s+)?(TABLE|VIEW|FUNCTION|PROCEDURE|PROC|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?(${NAME})`,
+  'gi',
+);
+
+/** Inicio de la siguiente sentencia de nivel superior (CREATE/ALTER/DROP/GO al comienzo de línea). */
+const NEXT_TOP_RE = /\n[ \t]*(?:CREATE|ALTER|DROP)\b|\n[ \t]*GO[ \t]*(?=\n|$)/gi;
+
+/** Palabras que nunca son funciones definidas por el usuario aunque vayan seguidas de `(`. */
+const NOT_FUNCS = new Set(
+  'select from where and or not in exists values insert update delete into set join on as case when then else end if while return returns begin table view procedure function trigger cast convert coalesce isnull nullif count sum avg min max over partition row_number rank dense_rank substring trim upper lower len length concat now getdate date year month day round abs floor ceiling replace left right char varchar nvarchar int bigint decimal numeric float real text boolean bit datetime timestamp primary key foreign references unique check default index using with call exec execute perform raise declare cursor fetch open close print'.split(
+    ' ',
+  ),
+);
+
+interface Obj {
+  node: CodeNode;
+  kind: 'table' | 'view' | 'routine' | 'trigger';
+  ft: FileText;
+  /** cuerpo a recorrer en busca de referencias */
+  bodyStart: number;
+  end: number;
+}
+
+export function analyzeSql(files: SourceFile[]): CodeGraph {
+  const g = new GraphBuilder('sql');
+  const tables = new Map<string, CodeNode>();
+  const routines = new Map<string, CodeNode>();
+  const objs: Obj[] = [];
+  const modules: Array<{ ft: FileText; ranges: Array<[number, number]> }> = [];
+
+  const register = (map: Map<string, CodeNode>, name: string, node: CodeNode) => {
+    map.set(fullKey(name), node);
+    if (!map.has(shortKey(name))) map.set(shortKey(name), node);
+  };
+
+  for (const f of files) {
+    const ft = fileText(f, maskSql);
+    const m = ft.masked;
+    const ranges: Array<[number, number]> = [];
+    CREATE_RE.lastIndex = 0;
+    let cm: RegExpExecArray | null;
+    while ((cm = CREATE_RE.exec(m))) {
+      const start = cm.index + (cm[0].startsWith('\n') ? 1 : 0);
+      const kw = cm[1].toUpperCase();
+      const name = cm[2];
+      const headerEnd = cm.index + cm[0].length;
+      const end = statementEnd(m, headerEnd, kw);
+      const label = unquote(name);
+      const kind: Obj['kind'] = kw === 'TABLE' ? 'table' : kw === 'VIEW' ? 'view' : kw === 'TRIGGER' ? 'trigger' : 'routine';
+      const node = g.add(ft, {
+        name: label.split('.').pop()!,
+        label,
+        kind: kind === 'table' || kind === 'view' ? 'record' : 'function',
+        start,
+        end,
+        signature: ft.src.slice(start, Math.min(end, headerEnd + 200)).split(/\bAS\b|\bBEGIN\b|\n\s*\n/i)[0].replace(/\s+/g, ' ').trim().slice(0, 160),
+        exported: true,
+      });
+      if (kind === 'table' || kind === 'view') register(tables, name, node);
+      else if (kind === 'routine') register(routines, name, node);
+      objs.push({ node, kind, ft, bodyStart: headerEnd, end });
+      ranges.push([g.line(ft, start), g.line(ft, end)]);
+      CREATE_RE.lastIndex = Math.max(end, headerEnd);
+    }
+    modules.push({ ft, ranges });
+  }
+
+  const tableRef = (owner: string, text: string, offset: number, ft: FileText) => {
+    const re = new RegExp(String.raw`\b(?:FROM|JOIN|INTO|UPDATE|MERGE\s+INTO|MERGE|TRUNCATE\s+TABLE|REFERENCES|DELETE\s+FROM|DELETE)\s+(?:ONLY\s+)?(${NAME})`, 'gi');
+    let tm: RegExpExecArray | null;
+    while ((tm = re.exec(text))) {
+      const t = tables.get(fullKey(tm[1])) ?? tables.get(shortKey(tm[1]));
+      if (t && t.id !== owner) g.edge(owner, t.id, 'uses', g.line(ft, offset + tm.index));
+      // FROM a, b, c
+      if (/^FROM$/i.test(tm[0].split(/\s/)[0])) {
+        const list = /^(?:\s*(?:AS\s+)?\w+)?(?:\s*,\s*([^\s,()]+)(?:\s+(?:AS\s+)?\w+)?)*/i.exec(text.slice(tm.index + tm[0].length));
+        if (list) {
+          for (const extra of list[0].split(',').slice(1)) {
+            const nm = extra.trim().split(/\s+/)[0];
+            const t2 = nm && (tables.get(fullKey(nm)) ?? tables.get(shortKey(nm)));
+            if (t2 && t2.id !== owner) g.edge(owner, t2.id, 'uses', g.line(ft, offset + tm.index));
+          }
+        }
+      }
+    }
+  };
+
+  const routineCalls = (owner: string, text: string, offset: number, ft: FileText) => {
+    const exec = new RegExp(String.raw`\b(?:EXEC(?:UTE)?|CALL|PERFORM)\s+(?:(?:FUNCTION|PROCEDURE)\s+)?(?:@\w+\s*=\s*)?(${NAME})`, 'gi');
+    let em: RegExpExecArray | null;
+    /** fin del nombre de cada EXEC/CALL, para no contar `CALL p(...)` dos veces */
+    const seen = new Set<number>();
+    while ((em = exec.exec(text))) {
+      seen.add(em.index + em[0].length);
+      const r = routines.get(fullKey(em[1])) ?? routines.get(shortKey(em[1]));
+      if (r && r.id !== owner) g.edge(owner, r.id, 'call', g.line(ft, offset + em.index));
+    }
+    const fn = new RegExp(String.raw`(${NAME})\s*\(`, 'g');
+    let fm: RegExpExecArray | null;
+    while ((fm = fn.exec(text))) {
+      const key = shortKey(fm[1]);
+      if (NOT_FUNCS.has(key) || seen.has(fm.index + fm[1].length)) continue;
+      const r = routines.get(fullKey(fm[1])) ?? routines.get(key);
+      if (r && r.id !== owner) g.edge(owner, r.id, 'call', g.line(ft, offset + fm.index));
+    }
+  };
+
+  for (const o of objs) {
+    const text = o.ft.masked.slice(o.bodyStart, o.end);
+    if (o.kind === 'trigger') {
+      // CREATE TRIGGER t {BEFORE|AFTER|INSTEAD OF} … ON tabla
+      const on = new RegExp(String.raw`\bON\s+(${NAME})`, 'i').exec(text);
+      const t = on && (tables.get(fullKey(on[1])) ?? tables.get(shortKey(on[1])));
+      if (t) g.edge(o.node.id, t.id, 'uses', g.line(o.ft, o.bodyStart + on!.index));
+    }
+    tableRef(o.node.id, text, o.bodyStart, o.ft);
+    if (o.kind !== 'table') routineCalls(o.node.id, text, o.bodyStart, o.ft);
+  }
+
+  for (const { ft, ranges } of modules) {
+    const lines = linesOutside(ft.lines.length, ranges);
+    const mod = g.addModule(ft, lines);
+    if (!mod) continue;
+    for (const l of lines) {
+      const text = ft.masked.slice(ft.starts[l], ft.starts[l] + ft.lines[l].length);
+      routineCalls(mod.id, text, ft.starts[l], ft);
+      tableRef(mod.id, text, ft.starts[l], ft);
+    }
+  }
+  return g.result(files);
+}
+
+/** Fin de la sentencia CREATE que empieza en `from` (posición tras el nombre). */
+function statementEnd(m: string, from: number, kw: string): number {
+  NEXT_TOP_RE.lastIndex = from;
+  const nt = NEXT_TOP_RE.exec(m);
+  const limit = nt ? nt.index : m.length;
+  if (kw === 'TABLE' || kw === 'VIEW') return firstSemicolon(m, from, limit);
+  // PL/pgSQL: cuerpo entre $$ … $$ (o $tag$ … $tag$)
+  const dollar = /\bAS\s+(\$(?:[A-Za-z_]\w*)?\$)/i.exec(m.slice(from, limit));
+  if (dollar) {
+    const open = from + dollar.index + dollar[0].length;
+    const close = m.indexOf(dollar[1], open);
+    if (close > 0) return firstSemicolon(m, close + dollar[1].length, m.length);
+  }
+  // BEGIN … END con anidamiento (CASE … END también cierra; END IF/LOOP/WHILE no abren ni cierran nada)
+  const re = /\b(BEGIN|CASE|END)\b(\s+(?:IF|LOOP|WHILE|REPEAT|FOR)\b)?/gi;
+  re.lastIndex = from;
+  let depth = 0;
+  let mm: RegExpExecArray | null;
+  while ((mm = re.exec(m)) && mm.index < limit) {
+    const w = mm[1].toUpperCase();
+    if (mm[2]) continue;
+    if (w === 'BEGIN') {
+      // BEGIN TRAN / BEGIN TRANSACTION / BEGIN TRY no cuentan como bloque en T-SQL (TRY sí tiene END TRY)
+      if (/^\s*(TRAN|TRANSACTION)\b/i.test(m.slice(re.lastIndex, re.lastIndex + 14))) continue;
+      depth++;
+    } else if (w === 'CASE') depth++;
+    else if (depth > 0) {
+      depth--;
+      if (depth === 0) {
+        const after = /^[ \t]*(?:TRY|CATCH)?[ \t]*\$?\w*;?/i.exec(m.slice(re.lastIndex));
+        return re.lastIndex + (after ? after[0].length : 0);
+      }
+    }
+  }
+  // sin BEGIN ni $$: hasta el GO si lo hay; si no, hasta el primer ';'
+  return nt && /^\s*GO/i.test(nt[0]) ? trimEnd(m, from, limit) : firstSemicolon(m, from, limit);
+}
+
+function firstSemicolon(m: string, from: number, limit: number): number {
+  let depth = 0;
+  for (let i = from; i < limit; i++) {
+    const c = m[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === ';' && depth <= 0) return i + 1;
+  }
+  return trimEnd(m, from, limit);
+}
+
+function trimEnd(m: string, from: number, limit: number): number {
+  let e = limit;
+  while (e > from && /\s/.test(m[e - 1])) e--;
+  return e;
+}

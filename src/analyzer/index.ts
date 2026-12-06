@@ -9,6 +9,7 @@ import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
 import { analyzePhp } from './phpAnalyzer';
 import { analyzePowerShell } from './powershellAnalyzer';
 import { analyzeProtobuf } from './protobufAnalyzer';
+import { analyzeSql } from './sqlAnalyzer';
 import { analyzePython } from './pythonAnalyzer';
 import { analyzeRuby } from './rubyAnalyzer';
 import { analyzeRust } from './rustAnalyzer';
@@ -31,6 +32,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   powershell: analyzePowerShell,
   graphql: analyzeGraphql,
   protobuf: analyzeProtobuf,
+  sql: analyzeSql,
   kotlin: analyzeKotlin,
   ruby: analyzeRuby,
   rust: analyzeRust,

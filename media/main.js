@@ -199,6 +199,8 @@
       'after alias and case catch cond def defp defmodule defstruct defmacro defimpl defprotocol do else end false fn for if import in nil not or quote raise receive require rescue true try unless use when with',
     swift:
       'actor as associatedtype async await break case catch class continue default defer deinit do else enum extension fallthrough false fileprivate final for func guard if import in init inout internal is lazy let mutating nil open operator override private protocol public repeat rethrows return self Self static struct subscript super switch throw throws true try typealias var weak where while Int Double Float Bool String Void Any',
+    sql:
+      'select from where and or not in is null as on join inner left right full outer cross union all distinct group by order having limit offset top insert into values update set delete merge using matched create alter drop table view procedure proc function trigger returns return begin end declare if else elsif then case when while loop for each row before after instead of exec execute call perform language primary key foreign references unique check default constraint index exists between like go true false int integer bigint smallint numeric decimal float real text varchar nvarchar char boolean bit date datetime timestamp record',
   };
   KW.javascript = KW.typescript;
   const KWSET = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));
@@ -220,6 +222,7 @@
     const kw = KWSET[lang] || KWSET.typescript;
     const py = lang === 'python';
     const hashCom = py || lang === 'php' || lang === 'shell' || lang === 'powershell' || lang === 'graphql' || lang === 'ruby' || lang === 'elixir';
+    const dashCom = lang === 'sql';
     /** @type {{t:string, c:string, ref?:string}[]} */
     const toks = [];
     const push = (t, c, ref) => toks.push({ t, c, ref });
@@ -228,7 +231,7 @@
     while (i < n) {
       const c = code[i];
       const rest = code.slice(i, i + 3);
-      if ((!py && c === '/' && code[i + 1] === '/') || (hashCom && c === '#')) {
+      if ((!py && !dashCom && c === '/' && code[i + 1] === '/') || (hashCom && c === '#') || (dashCom && c === '-' && code[i + 1] === '-')) {
         const e = code.indexOf('\n', i);
         const end = e < 0 ? n : e;
         push(code.slice(i, end), 't-com');
@@ -270,7 +273,7 @@
         const w = m ? m[0] : c;
         const after = /^\s*(<[^<>()]*>)?\s*\(/.test(code.slice(i + w.length));
         let cls = 't-var';
-        if (kw.has(w)) cls = PRIM.has(w) ? 't-type' : CTRL.has(w) ? 't-ctrl' : 't-kw';
+        if (kw.has(w) || (dashCom && kw.has(w.toLowerCase()))) cls = PRIM.has(w.toLowerCase()) ? 't-type' : CTRL.has(w.toLowerCase()) ? 't-ctrl' : 't-kw';
         else if (after) cls = 't-fn';
         else if (/^[A-Z]/.test(w)) cls = 't-type';
         push(w, cls, refs.get(w));

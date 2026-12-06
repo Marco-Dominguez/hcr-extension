@@ -124,6 +124,8 @@ export function guessLanguage(text: string): Language {
   if (/^\s*(query|mutation|subscription|fragment)\b[^{]*\{/m.test(text)) score.graphql += 4;
   if (/^\s*syntax\s*=\s*"proto[23]"/m.test(text)) score.protobuf += 10;
   if (/^\s*message\s+\w+\s*\{|\brpc\s+\w+\s*\(/m.test(text)) score.protobuf += 5;
+  if (/^\s*(CREATE|ALTER)\s+(OR\s+(REPLACE|ALTER)\s+)?(TABLE|VIEW|PROCEDURE|PROC|FUNCTION|TRIGGER)\b/im.test(text)) score.sql += 8;
+  if (/^\s*(SELECT\b[\s\S]+?\bFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/im.test(text) && !/[{}]/.test(text)) score.sql += 4;
   if (/^\s*(suspend\s+|override\s+|private\s+)*fun\s+\w+/m.test(text)) score.kotlin += 5;
   if (/\b(val|var)\s+\w+\s*(:\s*\w+)?\s*=|\bdata\s+class\b|\bcompanion\s+object\b/.test(text)) score.kotlin += 2;
   if (/^\s*def\s+[\w?!.]+[^:\n]*$/m.test(text) && /^\s*end\s*$/m.test(text)) score.ruby += 6;

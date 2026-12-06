@@ -52,7 +52,7 @@ Soportados desde el inicio: **TypeScript**, **JavaScript**, **C#** y **Python**.
 
 | Hecho | Lenguaje | Qué se visualizaría | Dificultad |
 |:---:|---|---|---|
-| [ ] | **SQL** (procedimientos, funciones) | Qué procedimiento llama a cuál y qué tablas usa | Media |
+| [x] | **SQL** (procedimientos, funciones) | Qué procedimiento llama a cuál y qué tablas usa | Media |
 | [x] | **Bash / PowerShell** | Funciones y llamadas en scripts de despliegue | Baja |
 | [x] | **GraphQL** | Tipos y relaciones del esquema (solo el carril de datos) | Baja |
 | [x] | **Protobuf** | Mensajes y servicios | Baja |
@@ -154,6 +154,14 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Macros (`use`, `quote/unquote`) no se expanden: funciones inyectadas por `use GenServer`, Phoenix, etc. no existen en el grafo.
 - [ ] `import` sin calificar: `foo()` importado de otro módulo solo se resuelve si el nombre es único.
 - [ ] Captures `&Mod.fun/1` sí; captures anónimas (`&(&1 + 1)`) y pipes hacia funciones locales anónimas no.
+
+### SQL
+- [ ] SQL dinámico (`EXEC('…')`, `sp_executesql`, `EXECUTE format(…)`) no se analiza: las tablas y procedimientos dentro del string no aparecen.
+- [ ] Alias de tabla y CTE (`WITH x AS (…)`) no se dibujan; las tablas que no se crean en los archivos analizados (o en otra base) no tienen bloque.
+- [ ] Sinónimos, `search_path`/`USE db` y nombres con base de datos (`db.schema.tabla`) se resuelven solo por el último segmento.
+- [ ] Packages de Oracle (`CREATE PACKAGE BODY`) y `DELIMITER` de MySQL se tratan de forma aproximada (cada rutina interna no es un bloque propio).
+- [ ] Sobrecargas de funciones (mismo nombre, distintos parámetros) apuntan siempre a la primera.
+- [ ] Unir el SQL con el código que lo invoca (strings en C#/Java/Python, ORMs) requiere analizar ambos lenguajes juntos.
 
 ## 3. No resoluble (solo aproximable)
 

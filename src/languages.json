@@ -172,6 +172,22 @@
       "vscodeIds": [
         "swift"
       ]
+    },
+    "sql": {
+      "name": "SQL",
+      "extensions": [
+        "sql",
+        "psql",
+        "pgsql"
+      ],
+      "vscodeIds": [
+        "sql",
+        "mssql",
+        "plsql",
+        "postgres",
+        "pgsql",
+        "mysql"
+      ]
     }
   },
   "components": {
