@@ -51,6 +51,8 @@ export interface DeclDialect {
   primaryCtor?: boolean;
   /** Parámetro implícito de las lambdas (`it` en Kotlin): activa el tipado de lambdas y de `apply`/`with`. */
   implicitParam?: string;
+  /** Propiedades calculadas (`var total: Double {`). Grupo 1: nombre. Debe terminar en la `{` del cuerpo. */
+  computedProps?: RegExp;
 }
 
 interface TypeDecl {
@@ -80,6 +82,8 @@ interface FuncDecl {
   isCtor: boolean;
   ft: FileText;
   header: string;
+  /** propiedad calculada: se usa sin paréntesis (`order.total`) */
+  isProp?: boolean;
 }
 
 /** Enmascarado estilo C configurable (comentarios anidables, strings triples, raw strings de Rust, chars vs lifetimes). */
@@ -264,6 +268,16 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
         addFunc(start, fm.index + fm[0].length, 'constructor', undefined, true);
       }
     }
+    // propiedades calculadas con lógica (`var total: Double { … }`, sin `willSet`/`didSet`): bloque como una función
+    if (D.computedProps)
+      for (const pm of m.matchAll(new RegExp(D.computedProps.source, 'g'))) {
+        const brace = (pm.index ?? 0) + pm[0].length - 1;
+        if (/^\s*(?:willSet|didSet)\b/.test(m.slice(brace + 1, brace + 40))) continue;
+        const start = (pm.index ?? 0) + (pm[0].length - pm[0].trimStart().length);
+        const nameEnd = m.indexOf(pm[1], start) + pm[1].length;
+        const bodyEnd = matchClose(m, brace);
+        funcs.push({ name: pm[1], start, paramsOpen: nameEnd, paramsClose: nameEnd, bodyStart: brace + 1, bodyEnd, end: bodyEnd + 1, isCtor: false, ft, header: m.slice(start, brace), isProp: true });
+      }
   }
 
   // --- tipos con nombre (nodos)
@@ -371,6 +385,8 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
 
   // --- funciones (nodos)
   const pending: Array<{ node: CodeNode; f: FuncDecl; type?: TypeInfo }> = [];
+  const propIds = new Set<string>();
+  const propNames = new Set<string>();
   for (const f of funcs) {
     let container: TypeInfo | undefined;
     if (f.receiver) container = idx.type(mainTypeName(f.receiver), f.ft.file);
@@ -409,6 +425,10 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     } else idx.addFunction(node);
     mentions.push({ owner: node.id, text: f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose) + ' ' + f.ft.masked.slice(f.paramsClose + 1, f.bodyStart >= 0 ? f.bodyStart - 1 : f.end), file: f.ft.file, line: node.line });
     if (f.bodyStart >= 0) pending.push({ node, f, type: container });
+    if (f.isProp) {
+      propIds.add(node.id);
+      propNames.add(node.name);
+    }
   }
 
   idx.finalize();
@@ -504,6 +524,18 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
         }
       }
       if (!resolved) for (const r of resolveCall(idx, cctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
+    }
+    // acceso a propiedades calculadas sin paréntesis: `order.total`, `total * 2`
+    if (propIds.size) {
+      const ar = /(?<![\w.$])((?:[A-Za-z_]\w*\s*[?!]?\.\s*)*)([A-Za-z_]\w*)\b(?!\s*[(<:])/g;
+      for (const am of body.matchAll(ar)) {
+        if (!propNames.has(am[2])) continue;
+        const chain = am[1] ? am[1].split(/\s*[?!]?\.\s*/).filter(Boolean) : [];
+        if (chain.length === 0 && locals.has(am[2])) continue;
+        const pos = f.bodyStart + (am.index ?? 0);
+        for (const r of resolveCall(idx, ctx, { chain, name: am[2], isNew: false, pos }))
+          if (propIds.has(r.id) && r.id !== node.id) g.edge(node.id, r.id, 'call', g.line(f.ft, pos));
+      }
     }
   }
   return g.result(files);
