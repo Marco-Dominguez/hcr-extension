@@ -14,6 +14,7 @@ import { addSqlLinks } from './sqlLinks';
 import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeGroovy } from './groovyAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
+import { analyzeJulia } from './juliaAnalyzer';
 import { analyzeKotlin } from './kotlinAnalyzer';
 import { analyzeLua } from './luaAnalyzer';
 import { analyzeObjc, isObjcHeader } from './objcAnalyzer';
@@ -70,6 +71,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   erlang: analyzeErlang,
   perl: analyzePerl,
   zig: analyzeZig,
+  julia: analyzeJulia,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

@@ -16,6 +16,7 @@ import groovy from './groovy';
 import haskell from './haskell';
 import html from './html';
 import java from './java';
+import julia from './julia';
 import kotlin from './kotlin';
 import lua from './lua';
 import objc from './objc';
@@ -38,4 +39,4 @@ import vb from './vb';
 import vue from './vue';
 import zig from './zig';
 
-export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, erlang, fsharp, go, graphql, groovy, haskell, html, java, kotlin, lua, objc, perl, php, powershell, protobuf, python, r, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vb, vue, zig };
+export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, erlang, fsharp, go, graphql, groovy, haskell, html, java, julia, kotlin, lua, objc, perl, php, powershell, protobuf, python, r, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vb, vue, zig };

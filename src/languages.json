@@ -314,6 +314,15 @@
       "vscodeIds": [
         "zig"
       ]
+    },
+    "julia": {
+      "name": "Julia",
+      "extensions": [
+        "jl"
+      ],
+      "vscodeIds": [
+        "julia"
+      ]
     }
   },
   "components": {

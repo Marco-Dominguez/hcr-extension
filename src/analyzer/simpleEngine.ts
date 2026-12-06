@@ -248,16 +248,19 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
         }
       }
       // despacho múltiple: una llamada sin receptor a una función con varias definiciones va a todas
-      if (d.dispatchAll && !site.chain.length && !site.isNew && !(type && idx.findMethod(key(type.node.name), site.name).length)) {
+      // (salvo que el tipo actual tenga un método propio con ese nombre que no sea una de esas definiciones)
+      if (d.dispatchAll && !site.chain.length && !site.isNew) {
         const all = idx.functions.get(site.name);
-        if (all && all.length > 1) {
+        const own = type ? idx.findMethod(key(type.node.name), site.name) : [];
+        if (all && all.length > 1 && own.every((id) => all.includes(id))) {
           for (const id of all.slice(0, 6)) g.edge(owner.id, id, 'call', line(site.pos));
           return;
         }
       }
       const found = resolveCall(idx, ctx, site);
       // `x().init()` dentro de `init`: un receptor opaco no es recursión
-      for (const r of found) if (!(site.opaqueReceiver && r.id === owner.id)) g.edge(owner.id, r.id, r.kind, line(site.pos));
+      // y un constructor que llama al constructor por defecto de su tipo (`Order(items) = Order(items, 0.0)`) tampoco
+      for (const r of found) if (!(r.id === owner.id && (site.opaqueReceiver || owner.kind === 'constructor'))) g.edge(owner.id, r.id, r.kind, line(site.pos));
       // receptor desconocido con varios candidatos: si son un método de interfaz y sus implementaciones, a todos
       if (!found.length && site.chain.length === 1 && !b.self.includes(site.chain[0]) && !locals.has(site.chain[0]) && !typeOf(site.chain[0])) {
         const cands = idx.methodsNamed(site.name);
