@@ -65,7 +65,7 @@ Dart/Flutter, C# Dev Kit, Pylance), y otras extensiones pueden pedirle esa infor
 
 - [x] Usar la jerarquía de llamadas: `vscode.prepareCallHierarchy` + `vscode.provideOutgoingCalls` / `vscode.provideIncomingCalls`.
 - [x] Usar `vscode.executeDefinitionProvider` para resolver tipos de campos, parámetros y receptores.
-- [ ] Usar `vscode.executeDocumentSymbolProvider` para obtener clases, métodos y rangos exactos.
+- [x] Usar `vscode.executeDocumentSymbolProvider` para obtener clases, métodos y rangos exactos.
 - [ ] Respaldo: si no hay extensión del lenguaje (o aún está indexando), usar el analizador heurístico actual.
 - [ ] Indicar en la vista qué modo se usó (exacto o aproximado) y quitar «· aprox.» de las aristas exactas.
 - [ ] Mostrar progreso y permitir cancelar en carpetas grandes (es una consulta por llamada).

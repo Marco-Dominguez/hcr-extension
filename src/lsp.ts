@@ -7,6 +7,7 @@
  */
 import * as vscode from 'vscode';
 import { CodeEdge, CodeGraph, CodeNode, FLOW_KINDS } from './analyzer';
+import { dedentLines } from './analyzer/heuristic';
 
 /** Lenguajes con analizador propio exacto (el compilador de TypeScript): no necesitan la extensión. */
 const ALREADY_EXACT = new Set(['typescript', 'javascript']);
@@ -44,7 +45,9 @@ function nodeAt(byFile: Map<string, CodeNode[]>, file: string, line: number): Co
   return best;
 }
 
-export async function refineWithCallHierarchy(graph: CodeGraph, token?: vscode.CancellationToken): Promise<RefineResult> {
+export async function refineWithCallHierarchy(input: CodeGraph, token?: vscode.CancellationToken): Promise<RefineResult> {
+  // copia: los rangos de los nodos pueden corregirse con los símbolos del documento
+  const graph: CodeGraph = { ...input, nodes: input.nodes.map((n) => ({ ...n })) };
   const flow = graph.nodes.filter((n) => FLOW_KINDS.has(n.kind) && n.name !== '<module>' && !ALREADY_EXACT.has(n.language));
   const result: RefineResult = { graph, exactNodes: 0, queried: 0 };
   if (!flow.length) return result;
@@ -68,6 +71,29 @@ export async function refineWithCallHierarchy(graph: CodeGraph, token?: vscode.C
     }
     return docs.get(file) ?? undefined;
   };
+
+  // Rangos exactos: los símbolos del documento dicen dónde empieza y acaba cada función
+  let fixedRanges = 0;
+  for (const file of new Set(flow.map((n) => n.file))) {
+    if (token?.isCancellationRequested) break;
+    const doc = await openDoc(file);
+    if (!doc) continue;
+    const syms = await documentSymbols(doc.uri);
+    if (!syms.length) continue;
+    for (const node of graph.nodes) {
+      if (node.file !== file || node.name === '<module>') continue;
+      const sym = matchSymbol(syms, node);
+      if (!sym || (sym.range.start.line === node.line && sym.range.end.line === node.endLine)) continue;
+      node.line = sym.range.start.line;
+      node.endLine = sym.range.end.line;
+      if (FLOW_KINDS.has(node.kind)) {
+        const lines: string[] = [];
+        for (let l = node.line; l <= node.endLine && l < doc.lineCount; l++) lines.push(doc.lineAt(l).text);
+        node.code = dedentLines(lines);
+      }
+      fixedRanges++;
+    }
+  }
 
   const exactEdges = new Map<string, CodeEdge[]>();
   for (const node of flow) {
@@ -121,7 +147,10 @@ export async function refineWithCallHierarchy(graph: CodeGraph, token?: vscode.C
     redirected.set(e, { ...e, to: target.id, exact: true });
   }
 
-  if (!exactEdges.size && !redirected.size) return result;
+  if (!exactEdges.size && !redirected.size) {
+    if (fixedRanges) result.graph = graph;
+    return result;
+  }
   result.exactNodes = exactEdges.size + new Set([...redirected.keys()].map((e) => e.from)).size;
   // las llamadas de las funciones resueltas se reemplazan; el resto (usos de tipos, herencia, miembros) se conserva
   const kept = graph.edges.filter((e) => !(e.kind === 'call' && exactEdges.has(e.from))).map((e) => redirected.get(e) ?? e);
@@ -168,4 +197,52 @@ async function definitionNode(
     if (n) return n;
   }
   return undefined;
+}
+
+interface FlatSymbol {
+  name: string;
+  kind: vscode.SymbolKind;
+  range: vscode.Range;
+}
+
+async function documentSymbols(uri: vscode.Uri): Promise<FlatSymbol[]> {
+  let raw: Array<vscode.DocumentSymbol | vscode.SymbolInformation> | undefined;
+  try {
+    raw = await vscode.commands.executeCommand<Array<vscode.DocumentSymbol | vscode.SymbolInformation>>('vscode.executeDocumentSymbolProvider', uri);
+  } catch {
+    return [];
+  }
+  const out: FlatSymbol[] = [];
+  const walk = (list: Array<vscode.DocumentSymbol | vscode.SymbolInformation>) => {
+    for (const s of list) {
+      if ('location' in s) out.push({ name: s.name, kind: s.kind, range: s.location.range });
+      else {
+        out.push({ name: s.name, kind: s.kind, range: s.range });
+        walk(s.children ?? []);
+      }
+    }
+  };
+  walk(raw ?? []);
+  return out;
+}
+
+/** Símbolo con el mismo nombre (o constructor) que empieza cerca de la línea del nodo. */
+function matchSymbol(syms: FlatSymbol[], node: CodeNode): FlatSymbol | undefined {
+  const ctorOwner = node.kind === 'constructor' ? node.label.split(/::|\.|#/).slice(-2)[0] : undefined;
+  let best: FlatSymbol | undefined;
+  let bestDist = 4;
+  for (const s of syms) {
+    // «reserve(String, int)», «OrderService::reserve», «func reserve(_:quantity:)» -> reserve
+    const name = s.name.replace(/\(.*$/, '').split(/::|\./).pop()!.trim();
+    const ok = ctorOwner
+      ? s.kind === vscode.SymbolKind.Constructor || name === ctorOwner || /^(constructor|init|__init__|__construct|new)$/.test(name)
+      : name === node.name;
+    if (!ok) continue;
+    const d = Math.abs(s.range.start.line - node.line);
+    if (d < bestDist) {
+      best = s;
+      bestDist = d;
+    }
+  }
+  return best;
 }
