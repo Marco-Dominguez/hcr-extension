@@ -109,6 +109,24 @@ interface TypeDecl {
   /** métodos declarados sin cuerpo: nombre -> declaración */
   declared: Array<{ name: string; pos: number; end: number; pure: boolean; params: string; ret: string }>;
   info?: TypeInfo;
+  /** parámetros de plantilla: nombre -> restricción (`template<Shape T>`) */
+  tparams?: Map<string, string | undefined>;
+}
+
+/** `template<typename T, Shape S, int N>` -> { T: undefined, S: 'Shape' } (los no-tipo se omiten). */
+function templateParams(header: string): Map<string, string | undefined> | undefined {
+  const tm = /^\s*template\s*</.exec(header);
+  if (!tm) return undefined;
+  const open = tm[0].length - 1;
+  const close = matchClose(header, open);
+  const out = new Map<string, string | undefined>();
+  for (const p of splitTopLevel(header.slice(open + 1, close))) {
+    const pm = /^\s*([A-Za-z_][\w:]*)(?:\s*<[^>]*>)?\s*(?:\.\.\.)?\s*([A-Za-z_]\w*)\s*(?:=[\s\S]*)?$/.exec(p);
+    if (!pm) continue;
+    if (pm[1] === 'typename' || pm[1] === 'class') out.set(pm[2], undefined);
+    else if (!/^(int|unsigned|long|short|bool|char|size_t|std::size_t|auto)$/.test(pm[1])) out.set(pm[2], pm[1].split('::').pop());
+  }
+  return out;
 }
 
 interface FuncDecl {
@@ -124,6 +142,7 @@ interface FuncDecl {
   params: string;
   ret: string;
   header: string;
+  tparams?: Map<string, string | undefined>;
 }
 
 export function analyzeCpp(files: SourceFile[]): CodeGraph {
@@ -174,10 +193,14 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       scanScope(ft, open + 1, close, cls);
       return close;
     }
-    const tm = /^\s*(?:typedef\s+)?(class|struct|union|enum(?:\s+class|\s+struct)?)\s+(?:alignas\s*\([^)]*\)\s+|[A-Z_]+_API\s+)?([A-Za-z_]\w*)\s*(?:final\s*)?(?::([^{]*))?$/.exec(header);
+    const tparams = templateParams(rawHeader);
+    // `template<> class Foo<int>` / `template<class T> class Foo<T*>`: especialización, bloque «Foo<int>» que extiende a Foo
+    const tm = /^\s*(?:typedef\s+)?(class|struct|union|enum(?:\s+class|\s+struct)?)\s+(?:alignas\s*\([^)]*\)\s+|[A-Z_]+_API\s+)?([A-Za-z_]\w*)\s*(<[^{;]*?>)?\s*(?:final\s*)?(?::([^{]*))?$/.exec(header);
     if (tm) {
+      const spec = tm[3] ? tm[3].replace(/\s+/g, '') : '';
       const td: TypeDecl = {
-        name: tm[2],
+        name: tm[2] + spec,
+        tparams,
         kw: tm[1].replace(/\s+/g, ' '),
         ft,
         start,
@@ -185,9 +208,12 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
         header: header.trim(),
         bases: tm[1].startsWith('enum')
           ? []
-          : splitTopLevel(tm[3] ?? '')
-              .map((b) => mainTypeName(b.replace(/\b(public|private|protected|virtual)\b/g, ' ')) ?? '')
-              .filter(Boolean),
+          : [
+              ...(spec ? [tm[2]] : []),
+              ...splitTopLevel(tm[4] ?? '')
+                .map((b) => mainTypeName(b.replace(/\b(public|private|protected|virtual)\b/g, ' ')) ?? '')
+                .filter(Boolean),
+            ],
         fields: [],
         declared: [],
       };
@@ -204,8 +230,11 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       const name = chain[chain.length - 1];
       let owner = cls?.name;
       if (chain.length > 1) owner = chain[chain.length - 2];
-      const isCtor = !!owner && (name === owner || name === `~${owner}`) && !name.startsWith('~');
+      const bare = owner?.replace(/<[\s\S]*$/, '');
+      const isCtor = !!bare && name === bare;
+      const tp = new Map([...(cls?.tparams ?? []), ...(tparams ?? [])]);
       funcs.push({
+        tparams: tp.size ? tp : undefined,
         name,
         owner,
         isCtor,
@@ -231,7 +260,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     const fn = parseFuncHeader(s.replace(/=\s*(0|default|delete)\s*$/, ''));
     if (fn) {
       const name = fn.chain[fn.chain.length - 1];
-      if (name === cls.name || name.startsWith('~')) return;
+      if (name === cls.name.replace(/<[\s\S]*$/, '') || name.startsWith('~')) return;
       cls.declared.push({ name, pos, end, pure: /=\s*0\s*$/.test(s), params: fn.params, ret: fn.ret });
       return;
     }
@@ -479,8 +508,42 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       if (t && idx.type(t)) locals.set(lm[1], t);
     }
     const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: ['this'], file: f.ft.file };
+    // variables (parámetros y campos) cuyo tipo es un parámetro de plantilla: `T& shape`, `T item_;`
+    const tvars = new Map<string, string | undefined>();
+    if (f.tparams) {
+      const tpOf = (t: string) => {
+        const w = cleanType(t).trim();
+        return f.tparams!.has(w) ? w : undefined;
+      };
+      for (const tn of f.tparams.keys()) tvars.set(tn, f.tparams.get(tn));
+      for (const p of splitTopLevel(f.params)) {
+        const pm = /([A-Za-z_]\w*)\s*(?:=[\s\S]*)?$/.exec(p.trim());
+        const tp = pm && tpOf(p.trim().slice(0, pm.index));
+        if (pm && tp) tvars.set(pm[1], f.tparams.get(tp));
+      }
+      const decl = types.find((t) => t.info === type);
+      for (const fd of decl?.fields ?? []) {
+        const tp = tpOf(fd.type);
+        if (tp) tvars.set(fd.name, f.tparams.get(tp));
+      }
+    }
+    const throughTemplate = (c: { chain: string[]; name: string }): string[] | undefined => {
+      const recv = c.chain[0] === 'this' ? c.chain.slice(1) : c.chain;
+      if (recv.length !== 1 || !tvars.has(recv[0]) || locals.has(recv[0])) return undefined;
+      const bound = tvars.get(recv[0]);
+      // `template<Shape T>` con Shape del proyecto: el método de Shape (y sus implementaciones)
+      if (bound && idx.type(bound)) return idx.findMethod(bound, c.name);
+      // sin restricción: cualquier tipo del proyecto con ese método puede ser T
+      const cands = idx.methodsNamed(c.name);
+      return cands.length <= 6 ? cands : [];
+    };
     for (const c of findCalls(body, f.bodyStart, { newKeyword: true })) {
       if (CONTROL.has(c.name)) continue;
+      const viaT = tvars.size ? throughTemplate(c) : undefined;
+      if (viaT) {
+        for (const id of viaT) g.edge(node.id, id, 'call', g.line(f.ft, c.pos));
+        continue;
+      }
       // `Foo x(...)` ya se trató como declaración
       if (c.chain.length === 0 && locals.has(c.name) && !idx.functions.has(c.name)) continue;
       for (const r of resolveCall(idx, ctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
@@ -517,7 +580,8 @@ function parseFuncHeader(header: string): { chain: string[]; params: string; ret
   }
   if (open < 0) return undefined;
   const before = h.slice(0, open).trimEnd();
-  const nm = /((?:[A-Za-z_]\w*(?:<[^()]*>)?\s*::\s*)*(?:~?[A-Za-z_]\w*|operator\s*(?:\(\)|[^\s(]+)))$/.exec(before);
+  // `template<> void print<int>(…)`: especialización de una función plantilla (el `<int>` no es parte del nombre)
+  const nm = /((?:[A-Za-z_]\w*(?:<[^()]*>)?\s*::\s*)*(?:operator\s*(?:\(\)|[^\s(]+)|~?[A-Za-z_]\w*(?:\s*<[^()]*>)?))$/.exec(before);
   if (!nm) return undefined;
   const chain = nm[1].split('::').map((s) => s.replace(/<[\s\S]*$/, '').trim());
   const name = chain[chain.length - 1];

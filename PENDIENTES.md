@@ -189,7 +189,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### C / C++
 - [x] Preprocesador: cada `#define F(x) …` con parámetros es un bloque «F» (sus invocaciones son llamadas y su cuerpo llama a lo que use); una macro que define una función o clase con `##` (`int get_##f() {…}`) crea ese bloque en cada invocación suelta (`DEFINE_GETTER(width)` → `get_width`, que usa la macro). En `#ifdef … #else … #endif` se leen todas las ramas salvo que desbalanceen las llaves (entonces solo la primera); `#if 0` se omite. Las macros sin parámetros (`#define MAX 10`) no se expanden.
-- [ ] Plantillas: `template<class T>` se lee como clase/función normal; las especializaciones y llamadas a través de `T` no se resuelven.
+- [x] Plantillas: las llamadas sobre una variable de tipo `T` (parámetro `T& x`, campo `T item_`, `T::create()`) van a todos los tipos del proyecto con ese método (hasta 6), o al de la restricción si es un tipo del proyecto (`template<Shape T>`). Las especializaciones (`template<> class Foo<int>`, `class Foo<T*>`, `void print<int>(…)`) son bloques propios («Foo<int>» extiende a Foo). No se instancian plantillas ni se siguen los argumentos explícitos (`f<Circle>(…)`).
 - [ ] Sobrecargas (mismo nombre, distintos parámetros) y operadores sobrecargados apuntan al primero con ese nombre.
 - [ ] `auto` solo se infiere de `Tipo(...)`, `new Tipo`, `make_unique/make_shared<Tipo>` o funciones del proyecto; iteradores y lambdas pierden el tipo.
 - [ ] Los `namespace` no forman parte del nombre: dos clases iguales en namespaces distintos se mezclan; `using` / alias no se siguen.
