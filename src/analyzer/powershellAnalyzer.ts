@@ -222,6 +222,22 @@ export function analyzePowerShell(files: SourceFile[]): CodeGraph {
     // funciones como comandos
     for (const [lower, target] of funcs)
       for (const p of commandCallsPs(raw, lower)) g.edge(owner.id, target.id, 'call', g.line(ft, start + p));
+    // llamadas indirectas con el nombre escrito tal cual: `& 'Get-Order'`, `Invoke-Expression "Get-Order -Id 1"`,
+    // `$f = 'Get-Order'` / `${function:Get-Order}` / `Get-Command Get-Order` y luego `& $f`, `$f.Invoke()`
+    const src = ft.src.slice(start, end);
+    const fnVars = new Map<string, CodeNode>();
+    for (const m of src.matchAll(/\$([A-Za-z_]\w*)\s*=\s*(?:(['"])\s*([\w\-:]+)\s*\2|\$\{function:([\w\-:]+)\}|(?:Get-Command|gcm)\s+(?:-Name\s+)?['"]?([\w\-:]+))/gi)) {
+      const t = funcs.get((m[3] ?? m[4] ?? m[5]).toLowerCase());
+      if (t) fnVars.set(m[1].toLowerCase(), t);
+    }
+    for (const m of src.matchAll(/(?:(?:^|[;|({=\s])[&.]|\b(?:Invoke-Expression|iex)\b)\s*(['"])\s*([\w\-:]+)/gim)) {
+      const t = funcs.get(m[2].toLowerCase());
+      if (t) g.edge(owner.id, t.id, 'call', g.line(ft, start + m.index));
+    }
+    for (const m of src.matchAll(/(?:(?:^|[;|({=\s])[&.]\s*\$([A-Za-z_]\w*)|\$([A-Za-z_]\w*)\.Invoke\s*\(|\b(?:Invoke-Command|icm|Start-Job)\b[^\n|;]*?-ScriptBlock\s+\$([A-Za-z_]\w*))/gim)) {
+      const t = fnVars.get((m[1] ?? m[2] ?? m[3]).toLowerCase());
+      if (t) g.edge(owner.id, t.id, 'call', g.line(ft, start + m.index));
+    }
     // métodos de clases
     const locals = new Map<string, string>();
     const typed = /\[([A-Za-z_][\w.]*)\]\s*\$([A-Za-z_]\w*)/g;

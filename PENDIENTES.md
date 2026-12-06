@@ -129,7 +129,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Comandos externos (`npm`, `git`, `docker`…) usados por cada función: se listan en su firma (`ship()  · usa: git, docker, npm`), visible al pasar el ratón y en el detalle.
 
 ### PowerShell
-- [ ] Llamadas dinámicas: `& $scriptBlock`, `Invoke-Expression`, `Invoke-Command` no se resuelven.
+- [x] Llamadas indirectas con el nombre escrito tal cual: `& 'Get-Order'`, `Invoke-Expression "Save-Order …"`, y variables con `'Nombre'`, `${function:Nombre}` o `Get-Command Nombre` usadas con `& $f`, `$f.Invoke()` o `Invoke-Command -ScriptBlock $f`. Los nombres armados al ejecutar siguen sin resolverse.
 - [ ] Módulos (`Import-Module`, `.psm1` con `Export-ModuleMember`): las funciones se buscan por nombre en todos los archivos.
 - [ ] Variables sin tipo explícito: `$x.Metodo()` solo se resuelve si `$x` viene de `[Tipo]::new()`, `New-Object` o un parámetro `[Tipo]$x`.
 - [x] Un nombre de función usado como argumento (`Write-Host Get-Order`, `Get-Help Save-Order`) no cuenta como llamada: solo la posición de comando (inicio, `|`, `(`, `=`, `{`…). Cubierto con un caso de prueba.
