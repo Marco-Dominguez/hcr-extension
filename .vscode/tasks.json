@@ -1,0 +1,16 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Se ejecuta con cmd.exe para no depender de la política de ejecución de PowerShell (npm.ps1)
+      "label": "npm: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": {
+        "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] }
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$esbuild"
+    }
+  ]
+}

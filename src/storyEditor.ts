@@ -1,0 +1,85 @@
+/**
+ * Editor personalizado: el mismo archivo abierto como "historia horizontal".
+ * Se alterna con el editor de texto normal mediante el comando hrc.toggleView.
+ */
+import * as vscode from 'vscode';
+import { analyze } from './analyzer';
+import { languageFor, postGraph, revealInText, setupWebview } from './webviewHost';
+
+export const VIEW_TYPE = 'hrc.storyView';
+
+export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
+  /** Línea a enfocar cuando se abra la vista de un archivo (viene del cursor del editor de texto). */
+  static pendingFocus = new Map<string, number | undefined>();
+  /** Última línea seleccionada en cada vista abierta (para volver al texto en el mismo sitio). */
+  static lastLine = new Map<string, number | undefined>();
+  static panels = new Map<string, vscode.WebviewPanel>();
+
+  static register(ctx: vscode.ExtensionContext): vscode.Disposable {
+    return vscode.window.registerCustomEditorProvider(VIEW_TYPE, new StoryEditorProvider(ctx), {
+      webviewOptions: { retainContextWhenHidden: true },
+      supportsMultipleEditorsPerDocument: true,
+    });
+  }
+
+  constructor(private readonly ctx: vscode.ExtensionContext) {}
+
+  async resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): Promise<void> {
+    const key = document.uri.toString();
+    StoryEditorProvider.panels.set(key, panel);
+    setupWebview(panel.webview, this.ctx.extensionUri);
+
+    const fileName = document.uri.path.split('/').pop() ?? document.uri.path;
+    const filePath = document.uri.scheme === 'file' ? document.uri.fsPath : document.uri.toString();
+
+    const update = (focusLine?: number) => {
+      const graph = analyze([{ path: filePath, text: document.getText(), language: languageFor(document) }]);
+      postGraph(panel.webview, graph, { title: fileName, mode: 'file' }, focusLine);
+    };
+
+    let timer: NodeJS.Timeout | undefined;
+    const subs: vscode.Disposable[] = [
+      vscode.workspace.onDidChangeTextDocument((e) => {
+        if (e.document.uri.toString() !== key) return;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => update(), 400);
+      }),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('hrc')) update();
+      }),
+      panel.webview.onDidReceiveMessage(async (msg) => {
+        switch (msg?.type) {
+          case 'ready': {
+            const line = StoryEditorProvider.pendingFocus.get(key);
+            StoryEditorProvider.pendingFocus.delete(key);
+            update(line);
+            break;
+          }
+          case 'refresh':
+            update();
+            break;
+          case 'selection':
+            StoryEditorProvider.lastLine.set(key, typeof msg.line === 'number' ? msg.line : undefined);
+            break;
+          case 'reveal':
+            // Abrir el código al lado para no perder la historia
+            await revealInText(document.uri, msg.line, msg.endLine, vscode.ViewColumn.Beside);
+            break;
+          case 'toggle':
+            if (typeof msg.line === 'number') StoryEditorProvider.lastLine.set(key, msg.line);
+            await vscode.commands.executeCommand('hrc.toggleView');
+            break;
+          case 'openFolder':
+            await vscode.commands.executeCommand('hrc.visualizeFolder', vscode.Uri.joinPath(document.uri, '..'));
+            break;
+        }
+      }),
+    ];
+
+    panel.onDidDispose(() => {
+      if (timer) clearTimeout(timer);
+      subs.forEach((s) => s.dispose());
+      if (StoryEditorProvider.panels.get(key) === panel) StoryEditorProvider.panels.delete(key);
+    });
+  }
+}

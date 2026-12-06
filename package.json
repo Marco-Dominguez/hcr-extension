@@ -1,0 +1,165 @@
+{
+  "name": "hrc-code-story",
+  "displayName": "HRC – Horizontal Code Story",
+  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, C#, JavaScript y Python.",
+  "version": "0.1.0",
+  "publisher": "pcdsystems",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "call graph",
+    "code flow",
+    "visualization",
+    "typescript",
+    "csharp"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "hrc.storyView",
+        "displayName": "Historia horizontal (HRC)",
+        "priority": "option",
+        "selector": [
+          { "filenamePattern": "*.ts" },
+          { "filenamePattern": "*.tsx" },
+          { "filenamePattern": "*.mts" },
+          { "filenamePattern": "*.cts" },
+          { "filenamePattern": "*.js" },
+          { "filenamePattern": "*.jsx" },
+          { "filenamePattern": "*.mjs" },
+          { "filenamePattern": "*.cjs" },
+          { "filenamePattern": "*.cs" },
+          { "filenamePattern": "*.py" }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "hrc.toggleView",
+        "title": "Alternar vista normal / historia horizontal",
+        "category": "HRC",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "hrc.visualizeFolder",
+        "title": "Visualizar carpeta como historia horizontal",
+        "category": "HRC",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "hrc.visualizeFiles",
+        "title": "Visualizar archivos seleccionados como historia horizontal",
+        "category": "HRC"
+      },
+      {
+        "command": "hrc.visualizeWorkspace",
+        "title": "Visualizar todo el workspace como historia horizontal",
+        "category": "HRC"
+      },
+      {
+        "command": "hrc.pasteCode",
+        "title": "Pegar código y visualizar como historia horizontal",
+        "category": "HRC"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "hrc.toggleView",
+          "group": "navigation@-10",
+          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/ || activeCustomEditorId == 'hrc.storyView'"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "hrc.visualizeFolder",
+          "group": "navigation@90",
+          "when": "explorerResourceIsFolder"
+        },
+        {
+          "command": "hrc.visualizeFiles",
+          "group": "navigation@90",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "hrc.toggleView",
+          "group": "navigation",
+          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "hrc.visualizeFiles",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "hrc.toggleView",
+        "key": "ctrl+alt+h",
+        "mac": "cmd+alt+h",
+        "when": "editorTextFocus && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/ || activeCustomEditorId == 'hrc.storyView'"
+      }
+    ],
+    "configuration": {
+      "title": "HRC – Horizontal Code Story",
+      "properties": {
+        "hrc.maxFiles": {
+          "type": "number",
+          "default": 400,
+          "description": "Número máximo de archivos a analizar al visualizar una carpeta o el workspace."
+        },
+        "hrc.exclude": {
+          "type": "string",
+          "default": "**/{node_modules,bin,obj,dist,out,build,.git,.vs,.venv,venv,__pycache__,coverage}/**",
+          "description": "Patrón glob de archivos/carpetas a excluir al analizar carpetas."
+        },
+        "hrc.codeLinesPerBlock": {
+          "type": "number",
+          "default": 18,
+          "description": "Líneas de código visibles por bloque antes de requerir scroll dentro de la tarjeta."
+        },
+        "hrc.maxBlockWidth": {
+          "type": "number",
+          "default": 640,
+          "minimum": 320,
+          "maximum": 1600,
+          "description": "Ancho máximo (px) de un bloque. Cada bloque mide lo que su línea más larga; las líneas que pasan de este ancho se muestran partidas (como el ajuste de línea del editor), sin scroll horizontal."
+        },
+        "hrc.showFunctionTypeUsage": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mostrar por defecto las flechas de 'usa tipo' desde funciones/métodos hacia interfaces y clases."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node esbuild.mjs && node dist/test/run.js",
+    "preview": "node esbuild.mjs && node dist/test/preview.js",
+    "package": "node esbuild.mjs --production && vsce package --no-dependencies --allow-missing-repository",
+    "vscode:prepublish": "node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.3"
+  }
+}

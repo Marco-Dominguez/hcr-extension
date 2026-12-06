@@ -1,0 +1,73 @@
+# HRC – Horizontal Code Story
+
+Extensión de VS Code que muestra el código como una **historia de izquierda a derecha** en lugar de leerlo de arriba a abajo.
+Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
+(punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
+
+Lenguajes: **TypeScript**, **C#**, **JavaScript** y **Python**.
+
+## Uso
+
+| Acción | Cómo |
+| --- | --- |
+| Alternar texto ⇄ historia del archivo actual | Botón <kbd>⇄</kbd> en la barra del editor, `Ctrl+Alt+H` (`Cmd+Alt+H` en Mac) o *HRC: Alternar vista normal / historia horizontal* |
+| Visualizar una carpeta | Clic derecho en la carpeta en el Explorador → *Visualizar carpeta como historia horizontal* |
+| Visualizar varios archivos | Selecciónalos en el Explorador → clic derecho → *Visualizar archivos seleccionados…* |
+| Visualizar todo el workspace | *HRC: Visualizar todo el workspace…* |
+| Pegar código | *HRC: Pegar código y visualizar…* (separa varios archivos con `// file: nombre.ts`) |
+
+La vista también se puede elegir con *Reabrir editor con…* → *Historia horizontal (HRC)*.
+Al alternar, la historia se centra en el bloque donde estaba el cursor y, al volver al texto, el cursor va al bloque seleccionado.
+
+### Dentro de la vista
+
+- **Clic** en un bloque: resalta lo que llama (verde), quién lo llama (naranja), sus tipos/dependencias (morado) y dónde se usa.
+  También se resaltan las líneas exactas donde ocurre cada llamada.
+- **Arrastrar** desde cualquier punto, incluso sobre las tarjetas, mueve el lienzo. Un arrastre no cuenta como clic.
+- **Recorrido**: cada bloque lleva su número de paso en orden de ejecución. `←` / `→` avanzan el paso y `Alt+←` / `Alt+→` van al llamador o al primer llamado.
+  El panel muestra la ruta desde la entrada.
+- **Cadena completa** (`Alt+L`): al seleccionar, resalta toda la cadena de llamadas hacia adelante y hacia atrás.
+- **Doble clic**, **↗** o `Ctrl+Enter`: abre el código en un editor al lado. `F12` vuelve a la vista de texto en esa línea.
+  Los nombres subrayados dentro del código saltan a su bloque.
+- **Buscar** (`Ctrl+F` o `/`): widget como el del editor. Con `{ }` (`Alt+B`) busca también dentro del código. **Enter** / **Shift+Enter** recorren las coincidencias.
+- **Zoom**: `Ctrl`+rueda, `+` / `−` / `0`, **Ajustar** (`F`). El **minimapa** muestra la vista actual y lleva a cualquier punto con un clic.
+- **Colapsar** bloques individuales o todos (`C`).
+- **Archivos**: filtrar por archivo. Los botones de tipo filtran por clase de bloque.
+- **Tipos usados** (`Alt+T`): muestra flechas desde funciones/métodos hacia las interfaces/clases que usan.
+
+Cada tarjeta mide lo que su línea más larga, hasta `hrc.maxBlockWidth`. Las líneas que pasan de ese ancho se parten con sangría,
+como el ajuste de línea del editor, y la tarjeta muestra la marca «ajuste». Los colores, las fuentes y los iconos salen del tema activo de VS Code.
+
+La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos, constructores) y
+**Estructuras de datos** (clases, interfaces, tipos, enums, records), donde la flecha va de quien usa al tipo usado
+(p. ej. `Order → OrderItem → Product`).
+
+## Cómo analiza
+
+- **TypeScript / JavaScript**: usa el compilador oficial de TypeScript (empaquetado en la extensión) con su *type checker*,
+  así que resuelve imports entre archivos, `new Clase()`, `this.campo.metodo()` y funciones pasadas como callback.
+- **C#** y **Python**: analizadores heurísticos (sin compilar) que detectan tipos, miembros y llamadas, y resuelven receptores
+  usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
+  o con sobrecargas ambiguas.
+
+## Configuración
+
+| Ajuste | Por defecto | Descripción |
+| --- | --- | --- |
+| `hrc.maxFiles` | 400 | Máximo de archivos al visualizar carpetas |
+| `hrc.exclude` | `node_modules, bin, obj, dist…` | Glob de exclusión |
+| `hrc.codeLinesPerBlock` | 18 | Líneas visibles por bloque antes de scroll |
+| `hrc.maxBlockWidth` | 640 | Ancho máximo de un bloque en px; las líneas más largas se parten |
+| `hrc.showFunctionTypeUsage` | false | Mostrar por defecto las flechas función → tipo |
+
+## Desarrollo
+
+```bash
+npm install
+npm run build      # compila a dist/
+npm test           # prueba los analizadores con samples/
+npm run preview    # genera preview.html para ver la vista en un navegador
+npm run package    # genera el .vsix
+```
+
+Pulsa `F5` en VS Code para abrir una ventana de desarrollo con la carpeta `samples/`.
