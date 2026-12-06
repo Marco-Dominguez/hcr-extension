@@ -49,6 +49,8 @@ export interface DeclDialect {
   optionalParams?: boolean;
   /** Constructor primario en la cabecera (`class A(val inv: Inventory)` en Kotlin/Scala): se dibuja como bloque. */
   primaryCtor?: boolean;
+  /** Parámetro implícito de las lambdas (`it` en Kotlin): activa el tipado de lambdas y de `apply`/`with`. */
+  implicitParam?: string;
 }
 
 interface TypeDecl {
@@ -409,6 +411,48 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
   idx.finalize();
   for (const mt of mentions) addTypeMentions(idx, g.edges, mt.owner, mt.text, mt.file, mt.line, mt.kind ?? 'uses');
 
+  /**
+   * Lambdas de Kotlin con su tipo (posiciones absolutas):
+   * - `items.sumOf { it.total() }`, `orders.forEach { o -> o.ship() }`: el parámetro es el elemento de la colección
+   * - `order.let { it.ship() }` / `also`: el parámetro es el propio objeto
+   * - `order.apply { ship() }` / `run` / `with(order) { ship() }`: las llamadas sin receptor van al objeto
+   */
+  function lambdaScopes(raw: string, f: FuncDecl, type: TypeInfo | undefined, locals: Map<string, string>) {
+    const out: Array<{ from: number; to: number; names: Map<string, string>; receiver?: string }> = [];
+    const declared = new Map<string, string>();
+    for (const p of colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose))) declared.set(p.name, p.type);
+    for (const lm of raw.matchAll(new RegExp(D.localRe.source, D.localRe.flags.includes('g') ? D.localRe.flags : D.localRe.flags + 'g')))
+      if (lm[2]) declared.set(lm[1], lm[2]);
+    if (type) for (const fm of type.node.code.matchAll(/\b(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.<>?, ]+?)\s*(?=[=\n),]|$)/g)) if (!declared.has(fm[1])) declared.set(fm[1], fm[2]);
+    const elemOf = (t?: string) => {
+      const m = t && /^(?:Mutable)?(?:List|Set|Collection|Iterable|Sequence|Array|Flow|StateFlow)\s*<\s*(?:out\s+)?([\w.]+)/.exec(t.trim());
+      return m && idx.type(m[1]) ? m[1] : undefined;
+    };
+    const typeOf = (name: string) => {
+      if (name === 'this') return type?.node.name;
+      const t = locals.get(name) ?? (declared.has(name) ? mainTypeName(declared.get(name)!, idx) : undefined) ?? type?.fields.get(name);
+      return t && idx.type(t) ? t : undefined;
+    };
+    const re = /(?:\b(with)\s*\(\s*(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\)|(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\??\.\s*([A-Za-z_]\w*)(?:\s*\([^(){}]*\))?)\s*\{(?:\s*([A-Za-z_]\w*)\s*(?::\s*[\w.<>?]+)?\s*->)?/g;
+    for (const m of raw.matchAll(re)) {
+      const brace = (m.index ?? 0) + m[0].lastIndexOf('{');
+      const close = matchClose(raw, brace);
+      const scope = { from: f.bodyStart + brace, to: f.bodyStart + close, names: new Map<string, string>(), receiver: undefined as string | undefined };
+      const param = m[5] ?? D.implicitParam!;
+      if (m[1]) scope.receiver = typeOf(m[2]);
+      else if (m[4] === 'apply' || m[4] === 'run') scope.receiver = typeOf(m[3]);
+      else if (m[4] === 'let' || m[4] === 'also' || m[4] === 'takeIf' || m[4] === 'takeUnless') {
+        const t = typeOf(m[3]);
+        if (t) scope.names.set(param, t);
+      } else {
+        const t = elemOf(declared.get(m[3]));
+        if (t) scope.names.set(param, t);
+      }
+      if (scope.receiver || scope.names.size) out.push(scope);
+    }
+    return out;
+  }
+
   for (const { node, f, type } of pending) {
     const raw = f.ft.masked.slice(f.bodyStart, f.bodyEnd);
     const body = D.normalize ? D.normalize(raw) : raw;
@@ -436,9 +480,27 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
       addTypeMentions(idx, g.edges, node.id, lm[2] ?? '', f.ft.file, g.line(f.ft, f.bodyStart + lm.index));
     }
     const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: D.selfWords, file: f.ft.file };
+    const scopes = D.implicitParam ? lambdaScopes(raw, f, type, locals) : [];
     for (const c of findCalls(body, f.bodyStart, { newKeyword: false })) {
-      const cctx = c.chain.length === 0 && !D.bareCallsAreMethods ? { ...ctx, typeName: undefined } : ctx;
-      for (const r of resolveCall(idx, cctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
+      let cctx = c.chain.length === 0 && !D.bareCallsAreMethods ? { ...ctx, typeName: undefined } : ctx;
+      // dentro de lambdas: `it` / el parámetro con nombre tienen el tipo del elemento; `apply`/`with` cambian el receptor
+      const inside = scopes.filter((s) => s.from <= c.pos && c.pos < s.to).sort((a, b) => b.to - b.from - (a.to - a.from));
+      let resolved = false;
+      if (inside.length) {
+        const names = new Map(locals);
+        let receiver: string | undefined;
+        for (const s of inside) {
+          for (const [k, v] of s.names) names.set(k, v);
+          if (s.receiver) receiver = s.receiver;
+        }
+        cctx = { ...cctx, locals: names };
+        if (receiver && c.chain.length === 0) {
+          const rs = resolveCall(idx, { ...cctx, typeName: receiver }, c).filter((r) => r.kind === 'call');
+          for (const r of rs) if (r.id !== node.id) g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
+          resolved = rs.length > 0;
+        }
+      }
+      if (!resolved) for (const r of resolveCall(idx, cctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
     }
   }
   return g.result(files);

@@ -53,6 +53,7 @@ export const KOTLIN: DeclDialect = {
   bareCallsAreMethods: true,
   exprBodies: true,
   primaryCtor: true,
+  implicitParam: 'it',
   isPublic: (h) => !/\b(private|internal|protected)\b/.test(h),
 };
 
