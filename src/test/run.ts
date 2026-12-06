@@ -149,7 +149,7 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
     expectEdge(g, 'Main.main', 'OrderService.create', 'call');
     expectEdge(g, 'Main.main', 'OrderService.processOrder', 'call');
-    expectEdge(g, 'OrderService.create', 'MemoryInventory', 'uses');
+    expectEdge(g, 'OrderService.create', 'MemoryInventory.constructor', 'call');
   },
   cpp: (g) => {
     expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
@@ -177,6 +177,8 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
     expectEdge(g, 'main', 'OrderService.create', 'call');
     expectEdge(g, 'main', 'OrderService.processOrder', 'call');
+    expectEdge(g, 'OrderService.create', 'OrderService.constructor', 'call');
+    expectEdge(g, 'OrderService.create', 'MemoryInventory.constructor', 'call');
   },
   swift: (g) => {
     expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');

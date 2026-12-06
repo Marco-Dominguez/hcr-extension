@@ -40,6 +40,7 @@ function scalaDialect(classNames: Set<string>): DeclDialect {
     bareCallsAreMethods: true,
     exprBodies: true,
     optionalParams: true,
+    primaryCtor: true,
     normalize: (body) => body.replace(/\bnew\s+(?=[A-Z])/g, (s) => ' '.repeat(s.length)),
     isPublic: (h) => !/\b(private|protected)\b/.test(h),
   };

@@ -47,6 +47,8 @@ export interface DeclDialect {
   isPublic: (header: string) => boolean;
   /** Funciones sin lista de parámetros (`def total: Double = …` en Scala). */
   optionalParams?: boolean;
+  /** Constructor primario en la cabecera (`class A(val inv: Inventory)` en Kotlin/Scala): se dibuja como bloque. */
+  primaryCtor?: boolean;
 }
 
 interface TypeDecl {
@@ -311,6 +313,22 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     }
     t.info = info;
     idx.addType(info);
+    // constructor primario: `class OrderService(private val inventory: Inventory)` (no en data/case class)
+    const ph = /^\s*(?:<[^>]*>|\[[^\]]*\])?\s*(?:(?:private|protected|internal|public)\s+)?(?:constructor\s*)?\(/.exec(t.header);
+    if (D.primaryCtor && ph && t.kind === 'class') {
+      const ctor = g.add(t.ft, {
+        name: 'constructor',
+        label: `${t.name}.constructor`,
+        kind: 'constructor',
+        start: t.start,
+        end: t.headerEnd,
+        parent: node.id,
+        signature: t.ft.src.slice(t.start, t.headerEnd).replace(/\s+/g, ' ').trim(),
+        code: dedentCode(t.ft.src.slice(t.ft.src.lastIndexOf('\n', t.start - 1) + 1, t.headerEnd).replace(/[\s{]+$/, '')),
+      });
+      idx.nodes.set(ctor.id, ctor);
+      info.ctor = ctor.id;
+    }
   }
   // bloques que solo añaden miembros (impl, extension, companion object)
   for (const t of types) {

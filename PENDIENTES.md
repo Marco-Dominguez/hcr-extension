@@ -135,7 +135,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Unir los `rpc` con su implementación en el servidor (código generado).
 
 ### Kotlin
-- [ ] Constructor primario implícito: `Foo(...)` sin `constructor` explícito no tiene bloque propio (cuenta como uso del tipo, no como llamada).
+- [x] Constructor primario implícito: `class A(val x: T)` tiene su bloque «A.constructor» y `A(...)` es una llamada (no en `data class`, que siguen siendo datos).
 - [ ] Lambdas con `it` (`items.sumOf { it.lineTotal() }`) solo se resuelven si el nombre del método es único.
 - [ ] Funciones de extensión con el mismo nombre en varios tipos receptor; DSLs con receptor implícito (`apply {}`, `with(x) {}`).
 - [x] Interfaz → implementación: `inventory.reserve()` apunta a `Inventory.reserve` y a cada clase que la implementa.
