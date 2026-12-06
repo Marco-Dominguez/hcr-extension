@@ -2,6 +2,23 @@
 
 Mejoras planeadas para HCR – Horizontal Code Reader. Marca con `[x]` lo que se vaya terminando.
 
+## Cómo retomar (flujo de trabajo acordado)
+
+Orden: terminar **todos los lenguajes** de la sección 0 por grupos de dificultad (datos baja ✔ → backend media →
+frontend media → datos media → backend alta), y después los **pendientes de las secciones 1–5, de uno en uno**.
+Al terminar los pendientes, detenerse y esperar instrucciones.
+
+- **Un commit por grupo de lenguajes** y **uno por cada pendiente**, hecho desde la terminal (`git commit`, usa el nombre
+  configurado del usuario), en inglés, con el formato de los anteriores: `[Add]: Kotlin, Ruby… support` para lenguajes,
+  `[Feat]: short message` para pendientes. Revisar con `git log --oneline`.
+- **Agregar un lenguaje**: `src/languages.json` (nombre, extensiones, ids de VS Code) → analizador en `src/analyzer/`
+  (lenguajes de llaves con clases: un dialecto de `braceParser.ts`; el resto: usar `graphBuilder.ts` y `heuristic.ts`) →
+  registrarlo en `ANALYZERS` de `src/analyzer/index.ts` → detección en `guessLanguage` (`model.ts`) → palabras clave del
+  resaltado en `media/main.js` (`KW`, y `hashCom` si usa `#`) → ejemplo en `samples/<lenguaje>/` → verificaciones en
+  `backendChecks` de `src/test/run.ts` → `npm run sync:languages` → `npm test`.
+- Anotar en la sección 2 las limitaciones de cada lenguaje nuevo y marcarlo con `[x]` en la tabla.
+- Al final de todo: `npm run package` y `code --install-extension horizontal-code-reader-0.1.0.vsix --force`.
+
 ## 0. Lenguajes
 
 Soportados desde el inicio: **TypeScript**, **JavaScript**, **C#** y **Python**.
@@ -11,16 +28,16 @@ Soportados desde el inicio: **TypeScript**, **JavaScript**, **C#** y **Python**.
 | Hecho | Lenguaje | Uso típico | Dificultad |
 |:---:|---|---|---|
 | [x] | **Java** | Spring, empresarial | Baja: sintaxis casi igual a C#, se reutiliza el motor común |
-| [ ] | **Kotlin** | Spring, Android, Ktor | Media: funciones de extensión, lambdas y propiedades |
+| [x] | **Kotlin** | Spring, Android, Ktor | Media: funciones de extensión, lambdas y propiedades |
 | [x] | **Go** | APIs, microservicios | Baja: sintaxis simple, métodos con receptor explícito |
 | [x] | **PHP** | Laravel, WordPress, Symfony | Baja–media: `$this->`, `::`, namespaces |
-| [ ] | **Ruby** | Rails | Media: llamadas sin paréntesis y mucha metaprogramación |
-| [ ] | **Rust** | Servicios de alto rendimiento | Media: `impl`, traits, macros |
+| [x] | **Ruby** | Rails | Media: llamadas sin paréntesis y mucha metaprogramación |
+| [x] | **Rust** | Servicios de alto rendimiento | Media: `impl`, traits, macros |
 | [ ] | **C / C++** | Sistemas, módulos nativos | Alta: headers, plantillas y sobrecargas |
 | [ ] | **Scala** | Akka, Play, datos | Alta: sintaxis muy flexible |
-| [ ] | **Elixir** | Phoenix | Media: módulos y pipes `\|>` |
+| [x] | **Elixir** | Phoenix | Media: módulos y pipes `\|>` |
 | [x] | **Dart** | Flutter (móvil y web) | Baja: muy parecido a Java/TS |
-| [ ] | **Swift** | iOS, Vapor | Media |
+| [x] | **Swift** | iOS, Vapor | Media |
 
 ### Frontend
 
@@ -107,6 +124,36 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Los `import` no se siguen: los tipos de otros `.proto` solo se conectan si esos archivos también se analizan.
 - [ ] Opciones personalizadas (`option (x) = …`) y `extend` de proto2 se leen solo como campos.
 - [ ] Unir los `rpc` con su implementación en el servidor (código generado).
+
+### Kotlin
+- [ ] Constructor primario implícito: `Foo(...)` sin `constructor` explícito no tiene bloque propio (cuenta como uso del tipo, no como llamada).
+- [ ] Lambdas con `it` (`items.sumOf { it.lineTotal() }`) solo se resuelven si el nombre del método es único.
+- [ ] Funciones de extensión con el mismo nombre en varios tipos receptor; DSLs con receptor implícito (`apply {}`, `with(x) {}`).
+- [ ] Interfaz → implementación: `inventory.reserve()` apunta a `Inventory.reserve`, no a cada clase que la implementa.
+
+### Swift
+- [ ] Trailing closures y `$0`/`$1` solo resuelven nombres únicos; `.metodo` implícito (`.pending`) no se sigue.
+- [ ] Protocol extensions con implementación por defecto y `where Self: …` no se distinguen.
+- [ ] Propiedades calculadas (`var x: T { … }`) con lógica se ven como campos, no como funciones.
+
+### Rust
+- [ ] Macros (`vec!`, `println!`, macros propias) no se expanden; llamadas dentro de macros declarativas pueden perderse.
+- [ ] Genéricos con bounds (`fn f<T: Inventory>(x: T)`) y `impl Trait` en retornos: el receptor se toma del primer identificador.
+- [ ] Trait objects (`dyn Inventory`): la llamada apunta al método del trait, no a cada `impl Trait for Tipo`.
+- [ ] Inferencia de tipos de `let` sin anotación solo funciona con `Tipo::new(...)` / `Tipo { … }`; closures y `?` encadenados pierden el tipo.
+- [ ] `use` con alias y módulos en archivos separados (`mod x;`) no se resuelven como rutas.
+
+### Ruby
+- [ ] `&:simbolo` (`items.sum(&:line_total)`), `send`/`public_send`, `method_missing` y `define_method` no se detectan.
+- [ ] Llamadas sin paréntesis ni receptor se reconocen solo si el nombre es un método conocido del archivo.
+- [ ] Mixins (`include`/`extend` de módulos) no aportan sus métodos a la clase; `attr_accessor` se ven como campos sin tipo.
+- [ ] El tipo de las variables locales solo se infiere de `Clase.new`; parámetros sin tipo (salvo RBS/Sorbet, no soportados).
+
+### Elixir
+- [ ] `apply/3`, `Kernel.apply`, protocolos (`defimpl`) y behaviours (`@callback`) no se conectan con sus implementaciones.
+- [ ] Macros (`use`, `quote/unquote`) no se expanden: funciones inyectadas por `use GenServer`, Phoenix, etc. no existen en el grafo.
+- [ ] `import` sin calificar: `foo()` importado de otro módulo solo se resuelve si el nombre es único.
+- [ ] Captures `&Mod.fun/1` sí; captures anónimas (`&(&1 + 1)`) y pipes hacia funciones locales anónimas no.
 
 ## 3. No resoluble (solo aproximable)
 

@@ -213,7 +213,8 @@ export function findCalls(body: string, offset: number, opts: { newKeyword: bool
   while ((m = re.exec(body))) {
     const parts = m[2].split(/\s*\??\.\s*/);
     const name = parts.pop()!;
-    if (NOT_CALLS.has(name) && !(m[1] && opts.newKeyword)) continue;
+    // `Tipo.new(...)` (Rust `Tipo::new`, Ruby) sí es una llamada a una función asociada
+    if (NOT_CALLS.has(name) && !(m[1] && opts.newKeyword) && !(name === 'new' && parts.length)) continue;
     // ¿precedido por '.' o ')' ? -> receptor opaco (foo().bar(), super().x())
     let k = m.index - 1;
     while (k >= 0 && /\s/.test(body[k])) k--;

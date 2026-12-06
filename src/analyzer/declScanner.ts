@@ -1,0 +1,434 @@
+/**
+ * Motor común para lenguajes de llaves con anotaciones `nombre: Tipo` y sin `;`
+ * obligatorio: Kotlin, Swift, Rust y Scala.
+ *
+ * En lugar de recorrer sentencias (como braceParser.ts), busca declaraciones con
+ * expresiones regulares (tipos y funciones), calcula sus cuerpos por llaves y decide a
+ * qué tipo pertenece cada función por anidamiento. Los bloques que solo añaden miembros a
+ * otro tipo (`impl X` en Rust, `extension X` en Swift, `companion object` en Kotlin) se
+ * unen a ese tipo. Después resuelve llamadas con el resolutor heurístico común.
+ */
+import { FileText, GraphBuilder, fileText } from './graphBuilder';
+import { SymbolIndex, TypeInfo, addTypeMentions, blank, findCalls, mainTypeName, matchClose, resolveCall, splitTopLevel } from './heuristic';
+import { CodeGraph, CodeNode, Language, NodeKind, SourceFile } from './model';
+
+export interface DeclDialect {
+  lang: Language;
+  mask: (src: string) => string;
+  /** Global. Grupos: 1 palabra clave, 2 nombre (puede faltar). La coincidencia termina tras el nombre. */
+  typeRe: RegExp;
+  /** Clase de bloque de una palabra clave; 'members' = solo añade miembros a otro tipo (impl, extension). */
+  typeKind: (kw: string, header: string) => NodeKind | 'members';
+  /** Para bloques 'members': nombre del tipo destino y bases que añade (`impl Trait for Tipo`). */
+  membersTarget?: (kw: string, name: string | undefined, header: string, enclosing?: string) => { target?: string; bases: string[] };
+  /** Bases declaradas en la cabecera del tipo. */
+  basesOf: (header: string) => Array<{ name: string; kind: 'extends' | 'implements' }>;
+  /** Global. Grupos: 1 tipo receptor de extensión (opcional), 2 nombre. Termina justo antes de `(` o `<`. */
+  funcRe: RegExp;
+  /** Global. Constructores sin palabra de función (`init(` en Swift, `constructor(` en Kotlin). Termina antes de `(`. */
+  ctorRe?: RegExp;
+  /** Nombres de función que son constructores (p. ej. `new` en Rust no lo es: es una función asociada). */
+  ctorNames?: string[];
+  /** Campos dentro del cuerpo de un tipo. Global. Grupos: 1 nombre, 2 tipo. */
+  fieldRe: RegExp;
+  /** Campos en los parámetros de la cabecera (`class A(val x: T)` en Kotlin/Scala). */
+  headerFieldRe?: RegExp;
+  /** Variables locales. Global. Grupos: 1 nombre, 2 tipo anotado (opcional), 3 lo que sigue a `=`. */
+  localRe: RegExp;
+  selfWords: string[];
+  /** Palabra que significa "el tipo actual" (`Self` en Rust y Swift). */
+  selfType?: string;
+  /** Las llamadas sin receptor pueden ser métodos del tipo (Kotlin, Swift, Scala; no en Rust). */
+  bareCallsAreMethods: boolean;
+  /** Funciones con cuerpo de expresión: `fun f() = …` (Kotlin, Scala). */
+  exprBodies: boolean;
+  /** Normaliza el cuerpo para el resolutor (p. ej. `::` -> ` .`), sin mover posiciones. */
+  normalize?: (body: string) => string;
+  isPublic: (header: string) => boolean;
+}
+
+interface TypeDecl {
+  kw: string;
+  name?: string;
+  kind: NodeKind | 'members';
+  start: number;
+  headerEnd: number;
+  open: number;
+  close: number;
+  header: string;
+  ft: FileText;
+  info?: TypeInfo;
+  target?: string;
+  extraBases: string[];
+}
+
+interface FuncDecl {
+  name: string;
+  receiver?: string;
+  start: number;
+  paramsOpen: number;
+  paramsClose: number;
+  bodyStart: number;
+  bodyEnd: number;
+  end: number;
+  isCtor: boolean;
+  ft: FileText;
+  header: string;
+}
+
+/** Enmascarado estilo C configurable (comentarios anidables, strings triples, raw strings de Rust, chars vs lifetimes). */
+export function maskBraces(src: string, opts: { triple?: boolean; rustRaw?: boolean; charLiterals?: boolean; singleQuoteStrings?: boolean; nestedComments?: boolean }): string {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  const put = (end: number, keep: number) => {
+    out += src.slice(i, i + keep) + blank(src.slice(i + keep, end - keep)) + src.slice(end - keep, end);
+    i = end;
+  };
+  while (i < n) {
+    const c = src[i];
+    const c2 = src[i + 1];
+    if (c === '/' && c2 === '/') {
+      const e = src.indexOf('\n', i);
+      const end = e < 0 ? n : e;
+      out += blank(src.slice(i, end));
+      i = end;
+    } else if (c === '/' && c2 === '*') {
+      let depth = 0;
+      let j = i;
+      while (j < n) {
+        if (src[j] === '/' && src[j + 1] === '*') {
+          depth++;
+          j += 2;
+          if (!opts.nestedComments && depth > 1) depth = 1;
+        } else if (src[j] === '*' && src[j + 1] === '/') {
+          depth--;
+          j += 2;
+          if (depth === 0) break;
+        } else j++;
+      }
+      out += blank(src.slice(i, j));
+      i = j;
+    } else if (opts.rustRaw && c === 'r' && /^r(#*)"/.test(src.slice(i, i + 10)) && !/\w/.test(src[i - 1] ?? '')) {
+      const hashes = /^r(#*)"/.exec(src.slice(i))![1];
+      const close = '"' + hashes;
+      const e = src.indexOf(close, i + 2 + hashes.length);
+      put(e < 0 ? n : e + close.length, 1);
+    } else if (opts.triple && src.startsWith('"""', i)) {
+      const e = src.indexOf('"""', i + 3);
+      put(e < 0 ? n : e + 3, 1);
+    } else if (c === '"' || (c === "'" && opts.singleQuoteStrings)) {
+      let j = i + 1;
+      while (j < n && src[j] !== c && src[j] !== '\n') j += src[j] === '\\' ? 2 : 1;
+      put(Math.min(n, j + 1), 1);
+    } else if (c === "'" && opts.charLiterals) {
+      // char literal 'x' o '\n'; si no, es un lifetime ('a) y se deja tal cual
+      const m = /^'(\\.[^']*|[^\\'\n])'/.exec(src.slice(i, i + 12));
+      if (m) put(i + m[0].length, 1);
+      else {
+        out += c;
+        i++;
+      }
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+/** `a: Int, b: Inventory` / `_ a: Int` / `mut x: &T` -> nombre y tipo. */
+export function colonParams(params: string): Array<{ name: string; type: string }> {
+  const out: Array<{ name: string; type: string }> = [];
+  for (const p of splitTopLevel(params)) {
+    const m = /([A-Za-z_]\w*)\s*:\s*([\s\S]+?)\s*(=[\s\S]*)?$/.exec(p.replace(/@\w+(\([^)]*\))?/g, '').trim());
+    if (m) out.push({ name: m[1], type: m[2] });
+  }
+  return out;
+}
+
+function lineEnd(m: string, pos: number): number {
+  const e = m.indexOf('\n', pos);
+  return e < 0 ? m.length : e;
+}
+
+/** Fin de un cuerpo de expresión `= …`: hasta el fin de línea, continuando si la línea queda abierta. */
+function exprEnd(m: string, pos: number): number {
+  let depth = 0;
+  for (let i = pos; i < m.length; i++) {
+    const c = m[i];
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) {
+      if (depth === 0) return i;
+      depth--;
+    } else if (c === '\n' && depth === 0) {
+      const before = m.slice(pos, i).trimEnd();
+      const after = m.slice(i + 1).trimStart();
+      if (!/[=+\-*/,(.|&]$/.test(before) && !/^[.?:|&]/.test(after)) return i;
+    }
+  }
+  return m.length;
+}
+
+export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
+  const g = new GraphBuilder(D.lang);
+  const idx = new SymbolIndex();
+  const types: TypeDecl[] = [];
+  const funcs: FuncDecl[] = [];
+  const mentions: Array<{ owner: string; text: string; file: string; line: number; kind?: 'uses' | 'extends' | 'implements' }> = [];
+
+  for (const f of files) {
+    const ft = fileText(f, D.mask);
+    const m = ft.masked;
+    // --- tipos
+    D.typeRe.lastIndex = 0;
+    let tm: RegExpExecArray | null;
+    while ((tm = D.typeRe.exec(m))) {
+      const start = tm.index + (tm[0].length - tm[0].trimStart().length);
+      // cabecera hasta '{' a nivel superior, o fin de línea (tipo sin cuerpo)
+      let i = tm.index + tm[0].length;
+      let depth = 0;
+      let open = -1;
+      for (; i < m.length; i++) {
+        const c = m[i];
+        if (c === '(' || c === '[' || c === '<') depth++;
+        else if (c === ')' || c === ']' || (c === '>' && m[i - 1] !== '-' && m[i - 1] !== '=')) depth = Math.max(0, depth - 1);
+        else if (depth === 0 && c === '{') {
+          open = i;
+          break;
+        } else if (depth === 0 && (c === '\n' || c === ';' || c === '=')) {
+          const next = m.slice(i + 1).trimStart();
+          if (c === '\n' && /^[:,{]|^(where|extends|with|implements)\b/.test(next)) continue;
+          break;
+        }
+      }
+      const header = m.slice(tm.index + tm[0].length, open >= 0 ? open : i);
+      const close = open >= 0 ? matchClose(m, open) : i;
+      const kind = D.typeKind(tm[1], header);
+      types.push({ kw: tm[1], name: tm[2], kind, start, headerEnd: open >= 0 ? open : i, open, close, header, ft, extraBases: [] });
+    }
+    // --- funciones
+    const addFunc = (start: number, nameEnd: number, name: string, receiver: string | undefined, isCtor: boolean) => {
+      let p = nameEnd;
+      while (p < m.length && /\s/.test(m[p])) p++;
+      if (m[p] === '<') p = matchClose(m, p) + 1;
+      while (p < m.length && /\s/.test(m[p])) p++;
+      if (m[p] !== '(') return;
+      const pc = matchClose(m, p);
+      // tras los parámetros: tipo de retorno / where / throws hasta '{', '=' o fin de línea
+      let j = pc + 1;
+      let depth = 0;
+      let bodyStart = -1;
+      let bodyEnd = -1;
+      for (; j < m.length; j++) {
+        const c = m[j];
+        if (c === '(' || c === '[' || c === '<') depth++;
+        else if (c === ')' || c === ']' || (c === '>' && m[j - 1] !== '-' && m[j - 1] !== '=')) depth = Math.max(0, depth - 1);
+        else if (depth === 0 && c === '{') {
+          bodyStart = j + 1;
+          bodyEnd = matchClose(m, j);
+          break;
+        } else if (depth === 0 && c === '=' && m[j + 1] !== '>' && D.exprBodies) {
+          bodyStart = j + 1;
+          bodyEnd = exprEnd(m, j + 1);
+          break;
+        } else if (depth === 0 && (c === ';' || c === '}')) break;
+        else if (depth === 0 && c === '\n') {
+          const next = m.slice(j + 1).trimStart();
+          if (!/^[:{=]|^(where|throws|rethrows|async|->)/.test(next)) break;
+        }
+      }
+      const end = bodyEnd >= 0 ? bodyEnd + (m[bodyEnd] === '}' ? 1 : 0) : j;
+      funcs.push({ name, receiver, start, paramsOpen: p, paramsClose: pc, bodyStart, bodyEnd, end, isCtor, ft, header: m.slice(start, bodyStart >= 0 ? bodyStart - 1 : j) });
+    };
+    D.funcRe.lastIndex = 0;
+    let fm: RegExpExecArray | null;
+    while ((fm = D.funcRe.exec(m))) {
+      const start = fm.index + (fm[0].length - fm[0].trimStart().length);
+      addFunc(start, fm.index + fm[0].length, fm[2], fm[1], D.ctorNames?.includes(fm[2]) ?? false);
+    }
+    if (D.ctorRe) {
+      D.ctorRe.lastIndex = 0;
+      while ((fm = D.ctorRe.exec(m))) {
+        const start = fm.index + (fm[0].length - fm[0].trimStart().length);
+        addFunc(start, fm.index + fm[0].length, 'constructor', undefined, true);
+      }
+    }
+  }
+
+  // --- tipos con nombre (nodos)
+  const innermostType = (ft: FileText, pos: number, exclude?: TypeDecl) =>
+    types
+      .filter((t) => t !== exclude && t.ft === ft && t.open >= 0 && pos > t.open && pos < t.close)
+      .sort((a, b) => b.open - a.open)[0];
+
+  for (const t of types) {
+    if (t.kind === 'members' || !t.name) continue;
+    const outer = innermostType(t.ft, t.start, t);
+    const outerName = outer?.kind === 'members' ? outer.target : outer?.name;
+    const label = outerName && outer?.kind !== 'members' ? `${outerName}.${t.name}` : t.name;
+    // código del tipo con los cuerpos de sus funciones colapsados
+    const end = t.close + (t.open >= 0 ? 1 : 0);
+    const inner = funcs.filter((f) => f.ft === t.ft && f.start > t.start && f.end <= end && f.bodyStart >= 0 && t.ft.src.slice(f.bodyStart, f.bodyEnd).includes('\n'));
+    let code = '';
+    let pos = t.ft.src.lastIndexOf('\n', t.start - 1) + 1;
+    for (const f of inner.sort((a, b) => a.start - b.start)) {
+      if (f.bodyStart < pos) continue;
+      const braced = t.ft.masked[f.bodyStart - 1] === '{';
+      code += t.ft.src.slice(pos, f.bodyStart) + (braced ? ' … }' : ' …');
+      pos = braced ? f.bodyEnd + 1 : f.bodyEnd;
+    }
+    code += t.ft.src.slice(pos, end);
+    const node = g.add(t.ft, {
+      name: t.name,
+      label,
+      kind: t.kind,
+      start: t.start,
+      end,
+      signature: t.ft.src.slice(t.start, t.headerEnd).replace(/\s+/g, ' ').trim(),
+      exported: D.isPublic(t.ft.src.slice(t.start, t.headerEnd)),
+      code: dedentCode(code),
+    });
+    idx.nodes.set(node.id, node);
+    const info: TypeInfo = { node, bases: [], fields: new Map(), methods: new Map() };
+    for (const b of D.basesOf(t.header)) {
+      info.bases.push(b.name);
+      mentions.push({ owner: node.id, text: b.name, file: t.ft.file, line: node.line, kind: b.kind });
+    }
+    if (D.headerFieldRe) {
+      D.headerFieldRe.lastIndex = 0;
+      let hm: RegExpExecArray | null;
+      while ((hm = D.headerFieldRe.exec(t.header))) {
+        info.fields.set(hm[1], mainTypeName(cleanType(hm[2])) ?? hm[2]);
+        mentions.push({ owner: node.id, text: hm[2], file: t.ft.file, line: node.line });
+      }
+    }
+    t.info = info;
+    idx.addType(info);
+  }
+  // bloques que solo añaden miembros (impl, extension, companion object)
+  for (const t of types) {
+    if (t.kind !== 'members') continue;
+    const outer = innermostType(t.ft, t.start, t);
+    const r = D.membersTarget?.(t.kw, t.name, t.header, outer?.name ?? outer?.target) ?? { bases: [] };
+    t.target = r.target;
+    t.extraBases = r.bases;
+    const info = idx.type(r.target, t.ft.file);
+    if (info)
+      for (const b of r.bases) {
+        if (!info.bases.includes(b)) info.bases.push(b);
+        mentions.push({ owner: info.node.id, text: b, file: t.ft.file, line: g.line(t.ft, t.start), kind: 'implements' });
+      }
+  }
+
+  // --- campos
+  const funcRanges = (ft: FileText) => funcs.filter((f) => f.ft === ft && f.bodyStart >= 0).map((f) => [f.start, f.end] as const);
+  for (const t of types) {
+    if (t.open < 0) continue;
+    const info = t.info ?? idx.type(t.target, t.ft.file);
+    if (!info) continue;
+    const ranges = funcRanges(t.ft);
+    const nested = types.filter((o) => o !== t && o.ft === t.ft && o.start > t.open && o.close < t.close);
+    D.fieldRe.lastIndex = t.open + 1;
+    const body = t.ft.masked;
+    let fm: RegExpExecArray | null;
+    const re = new RegExp(D.fieldRe.source, D.fieldRe.flags.includes('g') ? D.fieldRe.flags : D.fieldRe.flags + 'g');
+    re.lastIndex = t.open + 1;
+    while ((fm = re.exec(body)) && fm.index < t.close) {
+      if (ranges.some(([a, b]) => fm!.index > a && fm!.index < b)) continue;
+      if (nested.some((o) => fm!.index > o.start && fm!.index < o.close)) continue;
+      const type = fm[2].trim();
+      info.fields.set(fm[1], mainTypeName(cleanType(type)) ?? type);
+      mentions.push({ owner: info.node.id, text: type, file: t.ft.file, line: g.line(t.ft, fm.index) });
+    }
+  }
+
+  // --- funciones (nodos)
+  const pending: Array<{ node: CodeNode; f: FuncDecl; type?: TypeInfo }> = [];
+  for (const f of funcs) {
+    let container: TypeInfo | undefined;
+    if (f.receiver) container = idx.type(mainTypeName(f.receiver), f.ft.file);
+    else {
+      const t = innermostType(f.ft, f.start);
+      if (t) container = t.info ?? idx.type(t.target, f.ft.file);
+    }
+    // funciones dentro de otras funciones: no son miembros del tipo
+    const insideFunc = funcs.some((o) => o !== f && o.ft === f.ft && o.bodyStart >= 0 && f.start > o.bodyStart && f.start < o.bodyEnd);
+    if (insideFunc && !f.receiver) {
+      const t = innermostType(f.ft, f.start);
+      const outerFn = funcs.find((o) => o !== f && o.ft === f.ft && o.bodyStart >= 0 && f.start > o.bodyStart && f.start < o.bodyEnd);
+      if (outerFn && t && outerFn.start > t.start) container = undefined;
+    }
+    const isCtor = f.isCtor && !!container;
+    const name = isCtor ? 'constructor' : f.name;
+    const label = container ? `${container.node.name}.${name}` : name;
+    const node = g.add(f.ft, {
+      name,
+      label,
+      kind: isCtor ? 'constructor' : container ? 'method' : 'function',
+      start: f.start,
+      end: f.end,
+      parent: container?.node.id,
+      signature: f.ft.src.slice(f.start, f.bodyStart >= 0 ? f.bodyStart - 1 : f.end).replace(/\s+/g, ' ').trim(),
+      exported: D.isPublic(f.header),
+      isAsync: /\b(async|suspend)\b/.test(f.header),
+    });
+    idx.nodes.set(node.id, node);
+    if (container) {
+      if (isCtor) container.ctor = container.ctor ?? node.id;
+      else container.methods.set(name, [...(container.methods.get(name) ?? []), node.id]);
+    } else idx.addFunction(node);
+    mentions.push({ owner: node.id, text: f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose) + ' ' + f.ft.masked.slice(f.paramsClose + 1, f.bodyStart >= 0 ? f.bodyStart - 1 : f.end), file: f.ft.file, line: node.line });
+    if (f.bodyStart >= 0) pending.push({ node, f, type: container });
+  }
+
+  idx.finalize();
+  for (const mt of mentions) addTypeMentions(idx, g.edges, mt.owner, mt.text, mt.file, mt.line, mt.kind ?? 'uses');
+
+  for (const { node, f, type } of pending) {
+    const raw = f.ft.masked.slice(f.bodyStart, f.bodyEnd);
+    const body = D.normalize ? D.normalize(raw) : raw;
+    const locals = new Map<string, string>();
+    // `Self::new()` / `Self.x()` se resuelven como el tipo actual
+    if (D.selfType && type) locals.set(D.selfType, type.node.name);
+    for (const p of colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose))) {
+      const t = mainTypeName(p.type.replace(/&|\bmut\b|\bdyn\b|\bimpl\b|\binout\b/g, ' '), idx);
+      if (t) locals.set(p.name, t);
+    }
+    D.localRe.lastIndex = 0;
+    let lm: RegExpExecArray | null;
+    const lre = new RegExp(D.localRe.source, D.localRe.flags);
+    while ((lm = lre.exec(raw))) {
+      let t: string | undefined;
+      if (lm[2]) t = mainTypeName(lm[2].replace(/&|\bmut\b|\bdyn\b/g, ' '), idx);
+      else {
+        const init = /^\s*(?:await\s+|try[?!]?\s+)?([A-Z]\w*)(?:\s*(?:\.|::)\s*(\w+))?\s*[({]/.exec(lm[3] ?? '');
+        if (init) {
+          const tn = init[1] === D.selfType && type ? type.node.name : init[1];
+          if (idx.type(tn)) t = tn;
+        }
+      }
+      if (t && idx.type(t)) locals.set(lm[1], t);
+      addTypeMentions(idx, g.edges, node.id, lm[2] ?? '', f.ft.file, g.line(f.ft, f.bodyStart + lm.index));
+    }
+    const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: D.selfWords, file: f.ft.file };
+    for (const c of findCalls(body, f.bodyStart, { newKeyword: false })) {
+      const cctx = c.chain.length === 0 && !D.bareCallsAreMethods ? { ...ctx, typeName: undefined } : ctx;
+      for (const r of resolveCall(idx, cctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
+    }
+  }
+  return g.result(files);
+}
+
+/** Quita referencias, lifetimes y modificadores de un tipo: `&'a mut dyn Inventory` -> `Inventory` */
+function cleanType(t: string): string {
+  return t.replace(/'\w+/g, ' ').replace(/&|\bmut\b|\bdyn\b|\bimpl\b|\binout\b/g, ' ');
+}
+
+function dedentCode(code: string): string {
+  const lines = code.split('\n');
+  let min = Infinity;
+  for (const l of lines) if (l.trim()) min = Math.min(min, /^[ \t]*/.exec(l)![0].length);
+  if (!isFinite(min)) min = 0;
+  return lines.map((l) => l.slice(Math.min(min, /^[ \t]*/.exec(l)![0].length))).join('\n').replace(/\s+$/, '');
+}

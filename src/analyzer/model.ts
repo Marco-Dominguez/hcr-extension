@@ -124,6 +124,16 @@ export function guessLanguage(text: string): Language {
   if (/^\s*(query|mutation|subscription|fragment)\b[^{]*\{/m.test(text)) score.graphql += 4;
   if (/^\s*syntax\s*=\s*"proto[23]"/m.test(text)) score.protobuf += 10;
   if (/^\s*message\s+\w+\s*\{|\brpc\s+\w+\s*\(/m.test(text)) score.protobuf += 5;
+  if (/^\s*(suspend\s+|override\s+|private\s+)*fun\s+\w+/m.test(text)) score.kotlin += 5;
+  if (/\b(val|var)\s+\w+\s*(:\s*\w+)?\s*=|\bdata\s+class\b|\bcompanion\s+object\b/.test(text)) score.kotlin += 2;
+  if (/^\s*def\s+[\w?!.]+[^:\n]*$/m.test(text) && /^\s*end\s*$/m.test(text)) score.ruby += 6;
+  if (/\battr_(reader|accessor|writer)\b|\.new\b|@\w+\s*=/.test(text)) score.ruby += 2;
+  if (/^\s*(pub\s+)?fn\s+\w+/m.test(text)) score.rust += 5;
+  if (/\bimpl\b[^{\n]*\{|\blet\s+mut\b|::new\(|&self\b/.test(text)) score.rust += 3;
+  if (/^\s*defmodule\s+[A-Z][\w.]*\s+do\b/m.test(text)) score.elixir += 10;
+  if (/^\s*defp?\s+\w+[^\n]*\bdo\b|\|>/m.test(text)) score.elixir += 2;
+  if (/^\s*(public\s+|private\s+|static\s+|override\s+)*func\s+\w+/m.test(text)) score.swift += 5;
+  if (/\bguard\s+let\b|\bif\s+let\b|\bprotocol\s+\w+|\bextension\s+\w+|\binit\s*\(/.test(text)) score.swift += 2;
   if (/^\s*(def|class)\s+\w+.*:\s*$/m.test(text)) score.python += 3;
   if (/^\s*(from\s+\S+\s+)?import\s+\w+/m.test(text) && !/[;{}]/.test(text)) score.python += 2;
   if (/\bself\b/.test(text)) score.python += 2;

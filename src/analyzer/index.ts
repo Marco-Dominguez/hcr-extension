@@ -1,14 +1,19 @@
 import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
+import { analyzeElixir } from './elixirAnalyzer';
 import { analyzeGo } from './goAnalyzer';
 import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
+import { analyzeKotlin } from './kotlinAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
 import { analyzePhp } from './phpAnalyzer';
 import { analyzePowerShell } from './powershellAnalyzer';
 import { analyzeProtobuf } from './protobufAnalyzer';
 import { analyzePython } from './pythonAnalyzer';
+import { analyzeRuby } from './rubyAnalyzer';
+import { analyzeRust } from './rustAnalyzer';
 import { analyzeShell } from './shellAnalyzer';
+import { analyzeSwift } from './swiftAnalyzer';
 import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } from './sfc';
 import { analyzeTypeScript } from './tsAnalyzer';
 
@@ -26,6 +31,11 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   powershell: analyzePowerShell,
   graphql: analyzeGraphql,
   protobuf: analyzeProtobuf,
+  kotlin: analyzeKotlin,
+  ruby: analyzeRuby,
+  rust: analyzeRust,
+  elixir: analyzeElixir,
+  swift: analyzeSwift,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

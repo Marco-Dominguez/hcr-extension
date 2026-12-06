@@ -121,6 +121,53 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'OrderService.GetOrder', 'Order', 'uses');
     expectEdge(g, 'OrderService.CreateOrder', 'CreateOrderRequest', 'uses');
   },
+  kotlin: (g) => {
+    expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
+    expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.getProduct', 'call');
+    expectEdge(g, 'OrderService.calculateOrderTotal', 'OrderItem.lineTotal', 'call');
+    expectEdge(g, 'OrderService.reserveOrderStock', 'Inventory.reserve', 'call');
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.calculateOrderTotal', 'call');
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
+    expectEdge(g, 'main', 'OrderService.create', 'call');
+    expectEdge(g, 'main', 'OrderService.processOrder', 'call');
+  },
+  swift: (g) => {
+    expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
+    expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.getProduct', 'call');
+    expectEdge(g, 'OrderService.calculateOrderTotal', 'OrderItem.lineTotal', 'call');
+    expectEdge(g, 'OrderService.reserveOrderStock', 'Inventory.reserve', 'call');
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
+    expectEdge(g, 'runShop', 'MemoryInventory.constructor', 'call');
+    expectEdge(g, 'runShop', 'OrderService.constructor', 'call');
+    expectEdge(g, 'runShop', 'OrderService.processOrder', 'call');
+  },
+  rust: (g) => {
+    expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
+    expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.get_product', 'call');
+    expectEdge(g, 'OrderService.calculate_order_total', 'OrderItem.line_total', 'call');
+    expectEdge(g, 'OrderService.reserve_order_stock', 'Inventory.reserve', 'call');
+    expectEdge(g, 'OrderService.process_order', 'OrderService.reserve_order_stock', 'call');
+    expectEdge(g, 'main', 'MemoryInventory.new', 'call');
+    expectEdge(g, 'main', 'OrderService.new', 'call');
+    expectEdge(g, 'main', 'OrderService.process_order', 'call');
+  },
+  ruby: (g) => {
+    expectEdge(g, 'MemoryInventory#reserve', 'MemoryInventory#find_product', 'call');
+    expectEdge(g, 'OrderService.build', 'MemoryInventory#constructor', 'call');
+    expectEdge(g, 'OrderService#reserve_order_stock', 'MemoryInventory#reserve', 'call');
+    expectEdge(g, 'OrderService#process_order', 'OrderService#calculate_order_total', 'call');
+    expectEdge(g, 'OrderService#process_order', 'OrderService#reserve_order_stock', 'call');
+    expectEdge(g, '▶ shop.rb', 'OrderService.build', 'call');
+    expectEdge(g, '▶ shop.rb', 'OrderService#process_order', 'call');
+  },
+  elixir: (g) => {
+    expectEdge(g, 'Shop.Inventory.reserve', 'Shop.Inventory.find_product', 'call');
+    expectEdge(g, 'Shop.Orders.calculate_total', 'Shop.OrderItem.line_total', 'call');
+    expectEdge(g, 'Shop.Orders.reserve_stock', 'Shop.Inventory.reserve', 'call');
+    expectEdge(g, 'Shop.Orders.process', 'Shop.Orders.reserve_stock', 'call');
+    expectEdge(g, 'Shop.Orders.demo', 'Shop.Inventory.new', 'call');
+    expectEdge(g, 'Shop.Orders.demo', 'Shop.Orders.process', 'call');
+  },
 };
 
 function expectNoEdge(g: ReturnType<typeof analyze>, from: string, to: string, kind: string) {

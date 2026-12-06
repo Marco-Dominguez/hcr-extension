@@ -189,6 +189,16 @@
       'type interface input enum union scalar schema extend implements query mutation subscription fragment on directive repeatable true false null',
     protobuf:
       'syntax package import option message enum service rpc returns stream repeated optional required oneof map reserved extend to max public weak true false',
+    kotlin:
+      'abstract as break by catch class companion const constructor continue data do else enum false final finally for fun if import in init inner interface internal is lateinit null object open operator out override package private protected public return sealed super suspend this throw true try typealias val var when while Int Long Double Float Boolean String Unit Any',
+    ruby:
+      'alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield attr_reader attr_writer attr_accessor require require_relative private protected public new',
+    rust:
+      'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 usize isize bool char str String Vec Option Result Some None Ok Err',
+    elixir:
+      'after alias and case catch cond def defp defmodule defstruct defmacro defimpl defprotocol do else end false fn for if import in nil not or quote raise receive require rescue true try unless use when with',
+    swift:
+      'actor as associatedtype async await break case catch class continue default defer deinit do else enum extension fallthrough false fileprivate final for func guard if import in init inout internal is lazy let mutating nil open operator override private protocol public repeat rethrows return self Self static struct subscript super switch throw throws true try typealias var weak where while Int Double Float Bool String Void Any',
   };
   KW.javascript = KW.typescript;
   const KWSET = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));
@@ -209,7 +219,7 @@
   function highlightLines(code, lang, refs) {
     const kw = KWSET[lang] || KWSET.typescript;
     const py = lang === 'python';
-    const hashCom = py || lang === 'php' || lang === 'shell' || lang === 'powershell' || lang === 'graphql';
+    const hashCom = py || lang === 'php' || lang === 'shell' || lang === 'powershell' || lang === 'graphql' || lang === 'ruby' || lang === 'elixir';
     /** @type {{t:string, c:string, ref?:string}[]} */
     const toks = [];
     const push = (t, c, ref) => toks.push({ t, c, ref });

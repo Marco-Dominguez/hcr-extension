@@ -4,7 +4,7 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP** y **Dart**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); scripts **Bash** y **PowerShell**; y esquemas **GraphQL** y **Protobuf**.
+Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby** y **Elixir**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); scripts **Bash** y **PowerShell**; y esquemas **GraphQL** y **Protobuf**.
 La lista completa de extensiones está en [src/languages.json](src/languages.json).
 
 ## Uso
@@ -59,6 +59,10 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
   PowerShell también entiende clases: `[Tipo]::new()`, `[Tipo]::Metodo()` y `$this.Metodo()`. El código suelto del script es un bloque «▶ archivo».
 - **GraphQL**: los tipos del esquema van al carril de datos; las operaciones y fragmentos al de flujo, con flechas a cada tipo que seleccionan.
 - **Protobuf**: mensajes (también anidados) y enums en el carril de datos; cada `service` es una interfaz y cada `rpc` un método que usa su petición y su respuesta.
+- **Kotlin**, **Swift** y **Rust** comparten un motor para lenguajes con declaraciones `nombre: Tipo`: clases/structs, interfaces/protocolos/traits,
+  `companion object`, `extension`, bloques `impl` (e `impl Trait for Tipo`, que marca la implementación), y llamadas `Tipo::new()` / `Self::…`.
+- **Ruby**: módulos, clases, `def self.x`, `Clase.new` (va al `initialize`), `@campo.metodo` y llamadas sin paréntesis; el código suelto es «▶ archivo.rb».
+- **Elixir**: cada `defmodule` es un contenedor; `def`/`defp` (con sus cláusulas unidas), `alias`, pipes `|>`, captures `&Mod.fun/1` y `%Struct{}`.
 - Todos ellos, igual que el de **Python**, son heurísticos (sin compilar): detectan tipos, miembros y llamadas, y resuelven receptores
   usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
   o con sobrecargas ambiguas.
