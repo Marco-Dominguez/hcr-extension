@@ -101,8 +101,8 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Resolver imports entre paquetes cuando hay clases con el mismo nombre (import explícito, luego el mismo paquete).
 
 ### Go
-- [ ] Analizar el módulo completo (`go.mod`) y seguir llamadas entre paquetes propios (`pkg.Func()`).
-- [ ] Dejar fuera a propósito la biblioteca estándar (`fmt`, `errors`, …) para no llenar el lienzo.
+- [x] Seguir llamadas entre paquetes propios (`pkg.Func()`, con alias de import) al analizar la carpeta del módulo.
+- [x] Dejar fuera a propósito la biblioteca estándar y paquetes externos (`fmt`, `strings.Join`…): una llamada sobre un import que no es del proyecto no se resuelve por nombre.
 - [x] Goroutines (`go f()`) y `defer f()` como llamadas con una marca visual.
 - [ ] Genéricos: métodos de tipos con parámetros de tipo.
 

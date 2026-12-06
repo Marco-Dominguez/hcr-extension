@@ -310,10 +310,32 @@ export function analyzeGo(files: SourceFile[]): CodeGraph {
     return end + 1;
   }
 
+  // Paquetes propios: `package orders` de cada archivo e imports (alias -> nombre del paquete)
+  const pkgOf = new Map<string, string>();
+  const importsOf = new Map<string, Map<string, string>>();
+  for (const fd of fileData.values()) {
+    pkgOf.set(fd.file, /^\s*package\s+(\w+)/m.exec(fd.src)?.[1] ?? '');
+    const imp = new Map<string, string>();
+    const specs: string[] = [];
+    for (const m of fd.src.matchAll(/^\s*import\s+(?:\(([\s\S]*?)\)|([\w.]+\s+)?"[^"]+")/gm)) specs.push(...(m[1] ? m[1].split('\n') : [m[0].replace(/^\s*import\s+/, '')]));
+    for (const spec of specs) {
+      const sm = /^\s*([\w.]+\s+)?"([^"]+)"/.exec(spec);
+      if (!sm) continue;
+      const last = sm[2].split('/').pop()!.replace(/^go-|\.v\d+$/g, '');
+      const alias = sm[1]?.trim();
+      if (alias !== '_' && alias !== '.') imp.set(alias ?? last, last);
+    }
+    importsOf.set(fd.file, imp);
+  }
+  /** `paquete.Funcion` -> ids (solo funciones sin receptor de los archivos analizados) */
+  const pkgFuncs = new Map<string, string[]>();
+
   // Métodos: asignarlos a su tipo receptor (puede estar en otro archivo)
   for (const fn of funcs) {
     if (!fn.recvType) {
       idx.addFunction(fn.node);
+      const k = `${pkgOf.get(fn.file)}.${fn.node.name}`;
+      pkgFuncs.set(k, [...(pkgFuncs.get(k) ?? []), fn.node.id]);
       continue;
     }
     const t = idx.type(fn.recvType, fn.file);
@@ -373,7 +395,7 @@ export function analyzeGo(files: SourceFile[]): CodeGraph {
       const callee = lm[2];
       if (lm[3] === '{' && idx.type(callee)) locals.set(lm[1], callee);
       else if (lm[3] === '(') {
-        const f = idx.functions.get(callee);
+        const f = idx.functions.get(callee.includes('.') ? callee.split('.')[1] : callee);
         const t = f?.length ? resultType.get(f[0]) : undefined;
         if (t) locals.set(lm[1], t);
         else if (idx.type(callee)) locals.set(lm[1], callee);
@@ -394,6 +416,12 @@ export function analyzeGo(files: SourceFile[]): CodeGraph {
     for (const c of findCalls(body, fn.bodyStart, { newKeyword: false })) {
       // en Go una llamada sin receptor nunca es un método del tipo
       const ctxCall = c.chain.length === 0 ? { ...ctx, typeName: undefined } : ctx;
+      // `orders.NewService()`: función de otro paquete propio importado
+      const pkg = c.chain.length === 1 && !locals.has(c.chain[0]) ? importsOf.get(fn.file)?.get(c.chain[0]) : undefined;
+      if (pkg !== undefined) {
+        for (const id of pkgFuncs.get(`${pkg}.${c.name}`) ?? []) if (id !== fn.node.id) edges.add(fn.node.id, id, 'call', posToLine(fd.starts, c.pos));
+        continue;
+      }
       // `go f()` / `defer f()`: se marca la flecha (goroutine o diferida)
       const prefix = /\b(go|defer)\s+$/.exec(fd.masked.slice(Math.max(0, c.pos - 8), c.pos));
       for (const r of resolveCall(idx, ctxCall, c)) {

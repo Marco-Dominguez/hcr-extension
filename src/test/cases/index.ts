@@ -7,5 +7,6 @@ import * as c4 from './dart-metodos-de-extension';
 import * as c5 from './python-property';
 import * as javaRefs from './java-referencias-a-metodos';
 import * as javaPkgs from './java-paquetes';
+import * as goPkgs from './go-paquetes';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs];
