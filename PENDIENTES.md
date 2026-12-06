@@ -141,7 +141,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Unir operaciones con los resolvers en TS/JS al estilo Apollo / graphql-tools (`resolvers = { Query: { orders: … } }`): cada entrada es un bloque «Query.orders» que la operación llama y que llama a las funciones que usa. Otros frameworks (Hot Chocolate, graphql-go, Strawberry, decoradores de NestJS/TypeGraphQL) no se reconocen.
 
 ### Protobuf
-- [ ] Los `import` no se siguen: los tipos de otros `.proto` solo se conectan si esos archivos también se analizan.
+- [x] Los `import "x/y.proto"` se siguen al abrir archivos `.proto` (se buscan junto al archivo y en sus carpetas padre, hasta 100), y los tipos se resuelven por paquete como protoc (`common.Money` desde `shop.orders` -> `shop.common.Money`; `google.protobuf.Timestamp` no cae en un `Timestamp` propio). Los importados que no están en el proyecto (`google/protobuf/*`) no se dibujan.
 - [ ] Opciones personalizadas (`option (x) = …`) y `extend` de proto2 se leen solo como campos.
 - [ ] Unir los `rpc` con su implementación en el servidor (código generado).
 

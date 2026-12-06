@@ -26,5 +26,6 @@ import * as gqlTs from './graphql-en-ts';
 import * as gqlDir from './graphql-directivas';
 import * as gqlUnion from './graphql-uniones';
 import * as gqlRes from './graphql-resolvers';
+import * as protoPkg from './proto-paquetes';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg];

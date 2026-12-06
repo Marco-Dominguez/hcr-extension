@@ -43,10 +43,13 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
   const g = new GraphBuilder('protobuf');
   /** nombre completo (Outer.Inner) y nombre corto -> nodo */
   const byName = new Map<string, CodeNode>();
-  const refs: Array<{ owner: string; type: string; scope: string; line: number }> = [];
+  const refs: Array<{ owner: string; type: string; scope: string; line: number; pkg: string }> = [];
+  /** paquete del archivo que se está leyendo (`package shop.v1;`) */
+  let pkg = '';
 
   const register = (full: string, node: CodeNode) => {
     byName.set(full, node);
+    if (pkg) byName.set(`${pkg}.${full}`, node);
     const short = full.split('.').pop()!;
     if (!byName.has(short)) byName.set(short, node);
   };
@@ -65,7 +68,7 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
       let fm: RegExpExecArray | null;
       while ((fm = fre.exec(chunk))) {
         const t = fm[2] ?? fm[3];
-        if (t && !SCALARS.has(t)) refs.push({ owner: owner.id, type: t, scope, line: g.line(ft, last + fm.index) });
+        if (t && !SCALARS.has(t)) refs.push({ owner: owner.id, type: t, scope, line: g.line(ft, last + fm.index), pkg });
       }
     };
     while ((mm = re.exec(m)) && mm.index < to) {
@@ -83,8 +86,8 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
           parent: owner?.id,
           signature: ft.src.slice(start, mm.index + mm[0].length - 1).replace(/\s+/g, ' ').trim(),
         });
-        refs.push({ owner: node.id, type: mm[4], scope, line: node.line });
-        refs.push({ owner: node.id, type: mm[5], scope, line: node.line });
+        refs.push({ owner: node.id, type: mm[4], scope, line: node.line, pkg });
+        refs.push({ owner: node.id, type: mm[5], scope, line: node.line, pkg });
         last = end;
         re.lastIndex = end;
         continue;
@@ -111,7 +114,7 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
         exported: true,
       });
       register(full, node);
-      if (owner && kw !== 'service') refs.push({ owner: owner.id, type: full, scope: '', line: node.line });
+      if (owner && kw !== 'service') refs.push({ owner: owner.id, type: full, scope: '', line: node.line, pkg });
       if (kw !== 'enum') {
         last = open + 1;
         parseBlock(ft, open + 1, close, kw === 'service' ? scope : full, node);
@@ -124,13 +127,22 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
 
   for (const f of files) {
     const ft = fileText(f, maskProto);
+    pkg = /^\s*package\s+([\w.]+)\s*;/m.exec(ft.masked)?.[1] ?? '';
     parseBlock(ft, 0, ft.masked.length, '');
   }
 
   for (const r of refs) {
     const t = r.type.replace(/^\./, '');
-    // resolución por ámbito: Outer.Inner primero, luego el nombre tal cual, luego el corto
-    const target = (r.scope && byName.get(`${r.scope}.${t}`)) || byName.get(t) || byName.get(t.split('.').pop()!);
+    // resolución por ámbito como protoc: Outer.Inner, luego dentro del paquete (y sus padres), luego el nombre
+    // completo tal cual; el nombre corto solo si no está calificado con un paquete (evita que
+    // `google.protobuf.Timestamp` caiga en un `Timestamp` propio)
+    const pkgs: string[] = [];
+    for (let p = r.pkg; p; p = p.includes('.') ? p.slice(0, p.lastIndexOf('.')) : '') pkgs.push(p);
+    const target =
+      (r.scope && (byName.get(`${r.scope}.${t}`) || (r.pkg && byName.get(`${r.pkg}.${r.scope}.${t}`)))) ||
+      pkgs.map((p) => byName.get(`${p}.${t}`)).find(Boolean) ||
+      byName.get(t) ||
+      (/^[A-Z]/.test(t) || !t.includes('.') ? byName.get(t.split('.').pop()!) : undefined);
     if (target && target.id !== r.owner) g.edge(r.owner, target.id, 'uses', r.line);
   }
   return g.result(files);

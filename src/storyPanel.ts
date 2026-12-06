@@ -95,6 +95,7 @@ export class StoryPanel {
             /* archivo ilegible: se omite */
           }
         }
+        await followProtoImports(files, decoder);
       },
     );
     this.files = files;
@@ -127,6 +128,42 @@ export class StoryPanel {
     setActiveView(this.panel.webview, false);
     if (this.timer) clearTimeout(this.timer);
     this.disposables.forEach((d) => d.dispose());
+  }
+}
+
+/**
+ * Protobuf: sigue los `import "x/y.proto";` de los archivos abiertos y añade los importados (también los de ellos),
+ * buscándolos junto al archivo que importa y en sus carpetas padre (raíces de proto típicas), hasta 100 archivos.
+ * Los que no están en el disco del proyecto (p. ej. `google/protobuf/*.proto`) se omiten.
+ */
+async function followProtoImports(files: SourceFile[], decoder: { decode(b: Uint8Array): string }): Promise<void> {
+  const seen = new Set(files.map((f) => vscode.Uri.file(f.path).toString()));
+  const queue = files.filter((f) => /\.proto$/i.test(f.path));
+  let added = 0;
+  while (queue.length && added < 100) {
+    const f = queue.shift()!;
+    for (const m of f.text.matchAll(/^\s*import\s+(?:public\s+|weak\s+)?["']([^"']+\.proto)["']\s*;/gm)) {
+      let dir = vscode.Uri.joinPath(vscode.Uri.file(f.path), '..');
+      const root = vscode.workspace.getWorkspaceFolder(dir)?.uri.toString();
+      for (let depth = 0; depth < 8; depth++) {
+        const cand = vscode.Uri.joinPath(dir, m[1]);
+        if (seen.has(cand.toString())) break;
+        try {
+          const text = decoder.decode(await vscode.workspace.fs.readFile(cand));
+          seen.add(cand.toString());
+          const nf = { path: cand.fsPath, text };
+          files.push(nf);
+          queue.push(nf);
+          added++;
+          break;
+        } catch {
+          /* no está aquí: probar en la carpeta padre */
+        }
+        const parent = vscode.Uri.joinPath(dir, '..');
+        if (parent.toString() === dir.toString() || dir.toString() === root) break;
+        dir = parent;
+      }
+    }
   }
 }
 
