@@ -182,7 +182,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### SQL
 - [x] SQL dinámico: el texto literal de `EXEC('…')`, `sp_executesql N'…'`, `EXECUTE '…'` / `EXECUTE format('…')` / `EXECUTE IMMEDIATE` y `PREPARE … FROM '…'` se lee como SQL (también varios literales unidos con `+`/`||`). Lo que se arma con variables (`'… FROM ' + @tabla`, `%I`) no se puede resolver.
 - [x] Las CTE (`WITH x AS (…)`, `, y (a, b) AS (…)`) no se confunden con tablas; las tablas usadas que no se crean en los archivos analizados (otra base, migraciones de un ORM…) tienen un bloque «tabla externa» en su primer uso. Los alias de tabla (`orders o`) no se dibujan: son solo otro nombre.
-- [ ] Sinónimos, `search_path`/`USE db` y nombres con base de datos (`db.schema.tabla`) se resuelven solo por el último segmento.
+- [x] Sinónimos (`CREATE SYNONYM s FOR …`), esquema activo (`SET search_path TO a, b`, `SET SCHEMA`, `CURRENT_SCHEMA =`, `USE db`) y nombres con base de datos (`db.schema.tabla` -> `schema.tabla`) se resuelven en ese orden antes de caer en el nombre corto.
 - [ ] Packages de Oracle (`CREATE PACKAGE BODY`) y `DELIMITER` de MySQL se tratan de forma aproximada (cada rutina interna no es un bloque propio).
 - [ ] Sobrecargas de funciones (mismo nombre, distintos parámetros) apuntan siempre a la primera.
 - [ ] Unir el SQL con el código que lo invoca (strings en C#/Java/Python, ORMs) requiere analizar ambos lenguajes juntos.

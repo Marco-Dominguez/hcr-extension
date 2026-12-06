@@ -128,11 +128,46 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
   const ctes = new Set<string>();
   for (const f of files)
     for (const c of maskSql(f.text).matchAll(/(?:\bWITH(?:\s+RECURSIVE)?|,)\s*([A-Za-z_]\w*)\s*(?:\([^()]*\))?\s+AS\s*(?:NOT\s+)?(?:MATERIALIZED\s+)?\(/gi)) ctes.add(c[1].toLowerCase());
+  // sinónimos (`CREATE SYNONYM s FOR db.dbo.t`) y esquema actual de cada archivo (`USE db`, `SET search_path TO a, b`,
+  // `ALTER SESSION SET CURRENT_SCHEMA = x`), para resolver nombres como lo haría la base
+  const synonyms = new Map<string, string>();
+  const schemaAt = new Map<string, Array<{ pos: number; schemas: string[] }>>();
+  for (const f of files) {
+    const m = maskSql(f.text.replace(/\r\n?/g, '\n'));
+    for (const s of m.matchAll(new RegExp(String.raw`\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:PUBLIC\s+)?SYNONYM\s+(${NAME})\s+FOR\s+(${NAME})`, 'gi'))) synonyms.set(fullKey(s[1]), fullKey(s[2]));
+    const list: Array<{ pos: number; schemas: string[] }> = [];
+    for (const s of m.matchAll(/\b(?:USE\s+([\w\[\]"`]+)|SET\s+search_path\s*(?:TO|=)\s*([^;\n]+)|SET\s+SCHEMA\s+'?(\w+)|CURRENT_SCHEMA\s*=\s*(\w+))/gi)) {
+      const raw = s[1] ?? s[2] ?? s[3] ?? s[4];
+      list.push({ pos: s.index ?? 0, schemas: raw.split(',').map((x) => unquote(x.replace(/'/g, '')).toLowerCase()).filter((x) => x && x !== '$user') });
+    }
+    schemaAt.set(f.path, list);
+  }
+  /** tabla por nombre: sinónimo -> nombre completo -> quitando la base/esquema de delante -> esquemas actuales -> corto */
+  const findTable = (name: string, ft: FileText, pos: number): CodeNode | undefined => {
+    let key = fullKey(name);
+    key = synonyms.get(key) ?? synonyms.get(shortKey(name)) ?? key;
+    const segs = key.split('.');
+    // calificado: exacto y luego quitando segmentos de delante (`db.dbo.t` -> `dbo.t`)
+    for (let i = 0; i < segs.length - 1; i++) {
+      const t = tables.get(segs.slice(i).join('.'));
+      if (t) return t;
+    }
+    const last = segs[segs.length - 1];
+    if (segs.length === 1) {
+      // sin calificar: primero en los esquemas activos en esa posición del archivo
+      const ctx = (schemaAt.get(ft.file) ?? []).filter((s) => s.pos < pos).pop();
+      for (const sc of ctx?.schemas ?? []) {
+        const q = tables.get(`${sc}.${last}`);
+        if (q) return q;
+      }
+    }
+    return tables.get(last);
+  };
   const tableRef = (owner: string, text: string, offset: number, ft: FileText) => {
     const re = new RegExp(String.raw`\b(?:FROM|JOIN|INTO|UPDATE|MERGE\s+INTO|MERGE|TRUNCATE\s+TABLE|REFERENCES|DELETE\s+FROM|DELETE)\s+(?:ONLY\s+)?(${NAME})`, 'gi');
     let tm: RegExpExecArray | null;
     while ((tm = re.exec(text))) {
-      const t = tables.get(fullKey(tm[1])) ?? tables.get(shortKey(tm[1]));
+      const t = findTable(tm[1], ft, offset + tm.index);
       if (t && t.id !== owner) g.edge(owner, t.id, 'uses', g.line(ft, offset + tm.index));
       if (!t) missing.push({ owner, name: tm[1], ft, pos: offset + tm.index + tm[0].length - tm[1].length });
       // FROM a, b, c
@@ -141,7 +176,7 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
         if (list) {
           for (const extra of list[0].split(',').slice(1)) {
             const nm = extra.trim().split(/\s+/)[0];
-            const t2 = nm && (tables.get(fullKey(nm)) ?? tables.get(shortKey(nm)));
+            const t2 = nm && findTable(nm, ft, offset + tm.index);
             if (t2 && t2.id !== owner) g.edge(owner, t2.id, 'uses', g.line(ft, offset + tm.index));
           }
         }
@@ -201,7 +236,7 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
     if (o.kind === 'trigger') {
       // CREATE TRIGGER t {BEFORE|AFTER|INSTEAD OF} … ON tabla
       const on = new RegExp(String.raw`\bON\s+(${NAME})`, 'i').exec(text);
-      const t = on && (tables.get(fullKey(on[1])) ?? tables.get(shortKey(on[1])));
+      const t = on && findTable(on[1], o.ft, o.bodyStart + on.index);
       if (t) g.edge(o.node.id, t.id, 'uses', g.line(o.ft, o.bodyStart + on!.index));
     }
     tableRef(o.node.id, text, o.bodyStart, o.ft);
