@@ -81,6 +81,8 @@ export interface CodeEdge {
   count: number;
   /** Línea (0-based, absoluta en el archivo) de la primera aparición */
   line?: number;
+  /** Resuelta por la extensión del lenguaje (no por el analizador heurístico) */
+  exact?: boolean;
 }
 
 export interface CodeGraph {

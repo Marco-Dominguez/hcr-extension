@@ -4,7 +4,7 @@
  */
 import * as vscode from 'vscode';
 import { SourceFile, analyze } from './analyzer';
-import { postGraph, revealInText, setupWebview, splitPasted } from './webviewHost';
+import { postGraph, postGraphRefined, revealInText, setupWebview, splitPasted } from './webviewHost';
 
 type Source = { kind: 'uris'; uris: vscode.Uri[]; title: string } | { kind: 'paste' };
 
@@ -12,6 +12,7 @@ export class StoryPanel {
   private files: SourceFile[] = [];
   private readonly disposables: vscode.Disposable[] = [];
   private timer: NodeJS.Timeout | undefined;
+  private seq = 0;
 
   static open(ctx: vscode.ExtensionContext, source: Source) {
     const title = source.kind === 'paste' ? 'Historia: código pegado' : `Historia: ${source.title}`;
@@ -100,7 +101,8 @@ export class StoryPanel {
     if (!this.files.length && this.source.kind === 'paste') return;
     const graph = analyze(this.files);
     const title = this.source.kind === 'paste' ? 'Código pegado' : this.source.title;
-    postGraph(this.panel.webview, graph, { title, mode: this.source.kind === 'paste' ? 'paste' : 'project' });
+    const mine = ++this.seq;
+    void postGraphRefined(this.panel.webview, graph, { title, mode: this.source.kind === 'paste' ? 'paste' : 'project' }, () => mine === this.seq);
   }
 
   private async reveal(file: string, line: number, endLine?: number) {

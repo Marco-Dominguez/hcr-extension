@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { refineWithCallHierarchy } from './lsp';
 import { CodeGraph, LANGUAGES, Language, SUPPORTED_FILE_RE, SourceFile, detectLanguage, guessLanguage, languageFromVscodeId } from './analyzer';
 import { buildHtml, makeNonce } from './webviewHtml';
 
@@ -12,6 +13,7 @@ export function getConfig() {
     codeLinesPerBlock: c.get<number>('codeLinesPerBlock', 18),
     showFunctionTypeUsage: c.get<boolean>('showFunctionTypeUsage', false),
     maxBlockWidth: c.get<number>('maxBlockWidth', 640),
+    exactResolution: c.get<boolean>('exactResolution', true),
   };
 }
 
@@ -46,6 +48,23 @@ export function postGraph(
     meta: { ...meta, config: { codeLinesPerBlock: cfg.codeLinesPerBlock, showFunctionTypeUsage: cfg.showFunctionTypeUsage, maxBlockWidth: cfg.maxBlockWidth } },
     focusLine,
   });
+}
+
+/**
+ * Publica el grafo heurístico al instante y, si está activada la resolución exacta, lo vuelve a publicar
+ * con las llamadas que resuelve la extensión del lenguaje. `isCurrent` evita publicar resultados viejos.
+ */
+export async function postGraphRefined(
+  webview: vscode.Webview,
+  graph: CodeGraph,
+  meta: { title: string; mode: 'file' | 'project' | 'paste' },
+  isCurrent: () => boolean,
+  focusLine?: number,
+) {
+  postGraph(webview, graph, meta, focusLine);
+  if (meta.mode === 'paste' || !getConfig().exactResolution) return;
+  const r = await refineWithCallHierarchy(graph);
+  if (r.exactNodes && isCurrent()) postGraph(webview, r.graph, meta);
 }
 
 /** Abre un archivo en un editor de texto y selecciona el rango indicado. */

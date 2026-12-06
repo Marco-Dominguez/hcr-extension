@@ -4,7 +4,7 @@
  */
 import * as vscode from 'vscode';
 import { analyze } from './analyzer';
-import { languageFor, postGraph, revealInText, setupWebview } from './webviewHost';
+import { languageFor, postGraphRefined, revealInText, setupWebview } from './webviewHost';
 
 export const VIEW_TYPE = 'hrc.storyView';
 
@@ -32,9 +32,11 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     const fileName = document.uri.path.split('/').pop() ?? document.uri.path;
     const filePath = document.uri.scheme === 'file' ? document.uri.fsPath : document.uri.toString();
 
+    let seq = 0;
     const update = (focusLine?: number) => {
       const graph = analyze([{ path: filePath, text: document.getText(), language: languageFor(document) }]);
-      postGraph(panel.webview, graph, { title: fileName, mode: 'file' }, focusLine);
+      const mine = ++seq;
+      void postGraphRefined(panel.webview, graph, { title: fileName, mode: 'file' }, () => mine === seq && document.uri.scheme === 'file' && !document.isDirty, focusLine);
     };
 
     let timer: NodeJS.Timeout | undefined;

@@ -296,6 +296,11 @@
           "maximum": 1600,
           "description": "Ancho máximo (px) de un bloque. Cada bloque mide lo que su línea más larga; las líneas que pasan de este ancho se muestran partidas (como el ajuste de línea del editor), sin scroll horizontal."
         },
+        "hrc.exactResolution": {
+          "type": "boolean",
+          "default": true,
+          "description": "Resolver las llamadas con la extensión del lenguaje instalada (jerarquía de llamadas de Java, Go, PHP, Dart, C#, Python…). Si no hay extensión o no responde, se usa el analizador heurístico."
+        },
         "hrc.showFunctionTypeUsage": {
           "type": "boolean",
           "default": false,
