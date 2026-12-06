@@ -15,7 +15,7 @@ Al terminar los pendientes, detenerse y esperar instrucciones.
   (lenguajes de llaves con clases: un dialecto de `braceParser.ts`; el resto: usar `graphBuilder.ts` y `heuristic.ts`) →
   registrarlo en `ANALYZERS` de `src/analyzer/index.ts` → detección en `guessLanguage` (`model.ts`) → palabras clave del
   resaltado en `media/main.js` (`KW`, y `hashCom` si usa `#`) → ejemplo en `samples/<lenguaje>/` → verificaciones en
-  `backendChecks` de `src/test/run.ts` → `npm run sync:languages` → `npm test`.
+  `src/test/checks/<lenguaje>.ts` (y registrarlas en `checks/index.ts`) → `npm run sync:languages` → `npm test`.
 - Anotar en la sección 2 las limitaciones de cada lenguaje nuevo y marcarlo con `[x]` en la tabla.
 - Al final de todo: `npm run package` y `code --install-extension horizontal-code-reader-0.1.0.vsix --force`.
 
@@ -25,7 +25,7 @@ Al terminar los pendientes, detenerse y esperar instrucciones.
 - ✔ Sección 1 completa (`src/lsp.ts`: jerarquía de llamadas, ir a definición, símbolos, reintentos, progreso, caché).
 - ▶ En curso: **sección 2**, de arriba abajo, un commit `[Feat]: …` por cada punto (marcar `[x]` en el mismo commit).
   Luego secciones 4 y 5. Al terminar: `npm run package`, reinstalar el .vsix y detenerse a esperar instrucciones.
-- Pruebas: `npm test` (muestras en `samples/` + casos en línea al final de `src/test/run.ts`).
+- Pruebas: `npm test` (muestras en `samples/` con `src/test/checks/`, casos en línea en `src/test/cases/`).
 - Ojo al editar con scripts: `print`, `get`, `set`… están en `NOT_CALLS` de `heuristic.ts` (no cuentan como llamadas).
 
 ## 0. Lenguajes
@@ -206,11 +206,11 @@ Lo más que se puede hacer es mostrar todas las opciones posibles, como ya ocurr
   - `braceParser.ts`: el motor común (bloques por llaves, tipos, miembros, resolución de llamadas).
   - `csharpAnalyzer.ts`, `javaAnalyzer.ts`, `dartAnalyzer.ts`, `phpAnalyzer.ts`: cada uno con su enmascarado,
     su forma de cabeceras y sus reglas propias (constructores, `$this->`, getters…), sin `if (lenguaje === …)` en el motor.
-- [ ] Pruebas por lenguaje en archivos separados (hoy están todas en `src/test/run.ts`).
+- [x] Pruebas por lenguaje en archivos separados: `src/test/checks/<lenguaje>.ts` (muestras), `src/test/cases/*.ts` (fragmentos en línea), ayudantes en `src/test/expect.ts`.
 
 ## 5. Otros pendientes de la vista
 
 - [ ] Verificar dentro de VS Code que `Ctrl+F` llega al webview y que el ancho de las tarjetas usa la fuente del editor.
 - [x] Contribución a la barra de estado (archivo actual / modo de análisis).
 - [x] Colores de sintaxis tomados del tema activo (scopes TextMate del JSON del tema; si no se puede leer, paleta Dark+/Light+).
-- [ ] Lenguajes que faltan: ver la sección 0.
+- [x] Lenguajes que faltan: ver la sección 0 (todos hechos).

@@ -1,0 +1,9 @@
+/* Casos en línea (fragmentos de código dentro de la prueba) */
+import * as c0 from './sobrecargas';
+import * as c1 from './go-goroutines-y-defer';
+import * as c2 from './php-use-con-alias';
+import * as c3 from './php-traits';
+import * as c4 from './dart-metodos-de-extension';
+import * as c5 from './python-property';
+
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5];
