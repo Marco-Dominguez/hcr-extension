@@ -18,8 +18,18 @@ import { CodeGraph, CodeNode, SourceFile } from './model';
 
 /** Comentarios, strings y chars en blanco; las líneas del preprocesador (con sus continuaciones) también. */
 export function maskCpp(src: string): string {
-  const m = pruneConditionals(maskBraces(src, { charLiterals: true }));
+  const m = pruneConditionals(maskBraces(blankRawStrings(src), { charLiterals: true }));
   return m.replace(/(^|\n)([ \t]*#(?:[^\n]*\\\n)*[^\n]*)/g, (_s, nl: string, line: string) => nl + blank(line));
+}
+
+/**
+ * Raw strings `R"(…)"` / `R"sql(…)sql"` (con comillas, llaves o saltos de línea dentro) y separadores de dígitos
+ * `1'000'000`, que el enmascarado de strings y chars leería mal: se dejan en blanco (mismo largo).
+ */
+function blankRawStrings(src: string): string {
+  return src
+    .replace(/(?<!\w)(?:u8|u|U|L)?R"([^()\\\s"]{0,16})\(([\s\S]*?)\)\1"/g, (s) => blank(s))
+    .replace(/(\d)'(?=[\da-fA-F])/g, '$1 ');
 }
 
 /**
@@ -73,7 +83,7 @@ interface MacroDecl {
 
 /** `#define NOMBRE(a, b) cuerpo` (con continuaciones `\`) de un archivo, sobre el texto sin comentarios ni strings. */
 function functionMacros(src: string): Array<{ name: string; params: string[]; start: number; end: number; bodyStart: number; body: string }> {
-  const m = maskBraces(src, { charLiterals: true });
+  const m = maskBraces(blankRawStrings(src), { charLiterals: true });
   const out: Array<{ name: string; params: string[]; start: number; end: number; bodyStart: number; body: string }> = [];
   const re = /(^|\n)([ \t]*#[ \t]*define[ \t]+)([A-Za-z_]\w*)\(([^)]*)\)((?:[^\n]*\\\n)*[^\n]*)/g;
   let dm: RegExpExecArray | null;
