@@ -63,8 +63,19 @@ export async function postGraphRefined(
 ) {
   postGraph(webview, graph, meta, focusLine);
   if (meta.mode === 'paste' || !getConfig().exactResolution) return;
-  const r = await refineWithCallHierarchy(graph);
-  if (r.exactNodes && isCurrent()) postGraph(webview, r.graph, meta);
+  // La extensión del lenguaje puede estar arrancando o indexando: si no responde, se reintenta
+  // unas pocas veces; mientras tanto (o si no hay extensión) queda el grafo heurístico.
+  for (const delay of [0, 3000, 8000, 20000]) {
+    if (delay) await new Promise((res) => setTimeout(res, delay));
+    if (!isCurrent()) return;
+    const r = await refineWithCallHierarchy(graph);
+    if (!isCurrent()) return;
+    if (r.exactNodes) {
+      postGraph(webview, r.graph, meta);
+      return;
+    }
+    if (!r.queried) return; // nada que consultar (p. ej. solo TypeScript)
+  }
 }
 
 /** Abre un archivo en un editor de texto y selecciona el rango indicado. */
