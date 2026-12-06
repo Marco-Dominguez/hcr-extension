@@ -4,6 +4,7 @@ import { Engine, addServerTemplates, razorCSharp, templateEngineOf } from './ser
 import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
+import { analyzeErlang } from './erlangAnalyzer';
 import { analyzeFsharp } from './fsharpAnalyzer';
 import { analyzeGo } from './goAnalyzer';
 import { analyzeHaskell } from './haskellAnalyzer';
@@ -64,6 +65,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   vb: analyzeVb,
   fsharp: analyzeFsharp,
   haskell: analyzeHaskell,
+  erlang: analyzeErlang,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

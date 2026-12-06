@@ -285,6 +285,16 @@
       "vscodeIds": [
         "haskell"
       ]
+    },
+    "erlang": {
+      "name": "Erlang",
+      "extensions": [
+        "erl",
+        "hrl"
+      ],
+      "vscodeIds": [
+        "erlang"
+      ]
     }
   },
   "components": {

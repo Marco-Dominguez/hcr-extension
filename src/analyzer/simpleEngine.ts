@@ -255,7 +255,17 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
           return;
         }
       }
-      for (const r of resolveCall(idx, ctx, site)) g.edge(owner.id, r.id, r.kind, line(site.pos));
+      const found = resolveCall(idx, ctx, site);
+      for (const r of found) g.edge(owner.id, r.id, r.kind, line(site.pos));
+      // receptor desconocido con varios candidatos: si son un método de interfaz y sus implementaciones, a todos
+      if (!found.length && site.chain.length === 1 && !b.self.includes(site.chain[0]) && !locals.has(site.chain[0]) && !typeOf(site.chain[0])) {
+        const cands = idx.methodsNamed(site.name);
+        const iface = cands.map((id) => idx.nodes.get(id)).find((n) => n?.parent && idx.nodes.get(n.parent)?.kind === 'interface');
+        const ifaceName = iface?.parent ? idx.nodes.get(iface.parent)!.name : undefined;
+        const impls = new Set((idx.implementors.get(key(ifaceName ?? '')) ?? []).map((t) => idx.type(t)?.node.id));
+        if (iface && cands.length > 1 && cands.every((id) => id === iface.id || impls.has(idx.nodes.get(id)?.parent)))
+          for (const id of cands) g.edge(owner.id, id, 'call', line(site.pos));
+      }
     };
     for (const site of findCalls(text, start, { newKeyword: !!d.newKeyword })) link(site);
     for (const site of d.extraCalls?.(text, start) ?? []) link(site);
