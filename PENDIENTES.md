@@ -104,7 +104,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Seguir llamadas entre paquetes propios (`pkg.Func()`, con alias de import) al analizar la carpeta del módulo.
 - [x] Dejar fuera a propósito la biblioteca estándar y paquetes externos (`fmt`, `strings.Join`…): una llamada sobre un import que no es del proyecto no se resuelve por nombre.
 - [x] Goroutines (`go f()`) y `defer f()` como llamadas con una marca visual.
-- [ ] Genéricos: métodos de tipos con parámetros de tipo.
+- [x] Genéricos: métodos de tipos con parámetros de tipo (`Stack[T]`) e instanciaciones (`Map[int, string](…)`, `&Stack[int]{}`).
 
 ### PHP
 - [ ] Aprovechar stubs de Intelephense o de `laravel-ide-helper` para la «magia» de Laravel (Eloquent, facades).

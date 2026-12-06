@@ -76,6 +76,10 @@ interface FileData {
   starts: number[];
 }
 
+const GO_BUILTIN_TYPES = new Set(
+  'any bool byte complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr comparable'.split(' '),
+);
+
 /** Parámetros de Go (`a, b int, s *Store`) -> nombre -> texto del tipo. */
 function goParams(params: string): Array<{ name: string; type: string }> {
   const parts = splitTopLevel(params).map((p) => p.trim()).filter(Boolean);
@@ -380,7 +384,15 @@ export function analyzeGo(files: SourceFile[]): CodeGraph {
 
   for (const fn of funcs) {
     const fd = fileData.get(fn.file)!;
-    const body = fd.masked.slice(fn.bodyStart, fn.bodyEnd);
+    // genéricos: `Map[int, string](…)` / `&Stack[int]{}` -> se borran los argumentos de tipo (mismo largo)
+    const body = fd.masked
+      .slice(fn.bodyStart, fn.bodyEnd)
+      .replace(/\b([A-Za-z_]\w*)(\[[\w\s,*.\[\]]*?\])(?=\s*([({]))/g, (m, name: string, args: string, next: string) => {
+        // `handlers[i](x)` / `xs[0](…)` es un índice, no un genérico
+        const one = /^\[\s*([a-z_]\w*|\d+)\s*\]$/.exec(args);
+        const isIndex = next === '(' && !!one && !GO_BUILTIN_TYPES.has(one[1]);
+        return isIndex ? m : name + ' '.repeat(args.length);
+      });
     const locals = new Map<string, string>();
     if (fn.recvName && fn.recvType) locals.set(fn.recvName, fn.recvType);
     for (const p of goParams(fn.params)) {
