@@ -221,10 +221,13 @@ export function analyzeRuby(files: SourceFile[]): CodeGraph {
     let m: RegExpExecArray | null;
     while ((m = re.exec(b.ft.masked.slice(b.start, b.end)))) if (idx.type(m[2])) b.type.fields.set(m[1], m[2]);
   }
-  const scan = (owner: CodeNode, ft: FileText, start: number, end: number, type: TypeInfo | undefined) => {
+  const scan = (owner: CodeNode, ft: FileText, start: number, end: number, type: TypeInfo | undefined, params = '') => {
     const text = ft.masked.slice(start, end);
     const locals = new Map<string, string>();
     const assigned = new Set<string>();
+    // parámetros del método y de bloques (`|line, i|`): una palabra suelta con ese nombre es la variable, no una llamada
+    for (const pm of params.matchAll(/(?:^|,)\s*[*&]{0,2}([a-z_]\w*)/g)) assigned.add(pm[1]);
+    for (const bm of text.matchAll(/\|([^|\n]*)\|/g)) for (const pm of bm[1].matchAll(/(?:^|,)\s*[*&(]{0,2}([a-z_]\w*)/g)) assigned.add(pm[1]);
     let lm: RegExpExecArray | null;
     const lre = /(?<![\w@.])([a-z_]\w*)\s*=(?![=~>])\s*([A-Z]\w*)?/g;
     while ((lm = lre.exec(text))) {
@@ -270,7 +273,7 @@ export function analyzeRuby(files: SourceFile[]): CodeGraph {
       if (cands.length === 1 && cands[0] !== owner.id) g.edge(owner.id, cands[0], 'call', g.line(ft, pos));
     }
   };
-  for (const b of bodies) scan(b.node, b.ft, b.start, b.end, b.type);
+  for (const b of bodies) scan(b.node, b.ft, b.start, b.end, b.type, b.params);
   for (const md of modules) for (const l of md.lines) scan(md.node, md.ft, md.ft.starts[l], md.ft.starts[l + 1] ?? md.ft.masked.length, undefined);
 
   // herencia `class A < B`: se añadió como arista provisional hacia "?B"

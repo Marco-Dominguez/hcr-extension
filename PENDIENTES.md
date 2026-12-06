@@ -166,7 +166,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### Ruby
 - [x] `&:simbolo` (`items.sum(&:line_total)`), `method(:x)` y `send(:x)`/`public_send(:x)` con símbolo literal se detectan.
 - [x] `define_method(:nombre)` crea un método (con sus llamadas); una llamada a un método inexistente sobre un objeto de tipo conocido que define `method_missing` va a `method_missing`; `send(:x)` ya contaba. Los nombres armados al ejecutar (`send("ship_#{tipo}")`, `define_method(nombre)`) no se pueden resolver.
-- [ ] Llamadas sin paréntesis ni receptor se reconocen solo si el nombre es un método conocido del archivo.
+- [x] Llamadas sin paréntesis ni receptor: cuentan si el nombre es un método del código analizado (si no, no hay a dónde apuntar) y no es una variable local, un parámetro del método ni un parámetro de bloque (`|subtotal|`).
 - [ ] Mixins (`include`/`extend` de módulos) no aportan sus métodos a la clase; `attr_accessor` se ven como campos sin tipo.
 - [ ] El tipo de las variables locales solo se infiere de `Clase.new`; parámetros sin tipo (salvo RBS/Sorbet, no soportados).
 
