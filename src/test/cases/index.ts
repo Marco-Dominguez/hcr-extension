@@ -50,5 +50,6 @@ import * as sqlDyn from './sql-dinamico';
 import * as sqlCte from './sql-cte';
 import * as sqlSch from './sql-esquemas';
 import * as sqlPkg from './sql-paquetes';
+import * as sqlOver from './sql-sobrecargas';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg, sqlOver];

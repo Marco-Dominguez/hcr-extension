@@ -85,6 +85,16 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
   const objs: Obj[] = [];
   const modules: Array<{ ft: FileText; ranges: Array<[number, number]> }> = [];
 
+  /** nombre -> rutinas con ese nombre y su número de parámetros (-1 si no se sabe) */
+  const overloads = new Map<string, Array<{ node: CodeNode; n: number }>>();
+  /** la sobrecarga con tantos parámetros como argumentos tiene la llamada (si no, la registrada) */
+  const pickRoutine = (name: string, text: string, open: number): CodeNode | undefined => {
+    const base = routines.get(fullKey(name)) ?? routines.get(shortKey(name));
+    const list = overloads.get(fullKey(name)) ?? overloads.get(shortKey(name));
+    if (!list || list.length < 2 || open < 0) return base;
+    const n = countArgs(text, open);
+    return list.find((o) => o.n === n)?.node ?? base;
+  };
   const register = (map: Map<string, CodeNode>, name: string, node: CodeNode) => {
     map.set(fullKey(name), node);
     if (!map.has(shortKey(name))) map.set(shortKey(name), node);
@@ -114,7 +124,13 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
         exported: true,
       });
       if (kind === 'table' || kind === 'view') register(tables, name, node);
-      else if (kind === 'routine') register(routines, name, node);
+      else if (kind === 'routine') {
+        register(routines, name, node);
+        // sobrecargas: mismo nombre con distinto número de parámetros
+        const po = /^\s*\(/.exec(m.slice(headerEnd));
+        const n = po ? countArgs(m, headerEnd + po[0].length - 1) : -1;
+        for (const k of [fullKey(name), shortKey(name)]) overloads.set(k, [...(overloads.get(k) ?? []), { node, n }]);
+      }
       objs.push({ node, kind, ft, bodyStart: headerEnd, end });
       ranges.push([g.line(ft, start), g.line(ft, end)]);
       CREATE_RE.lastIndex = Math.max(end, headerEnd);
@@ -229,7 +245,8 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
     const seen = new Set<number>();
     while ((em = exec.exec(text))) {
       seen.add(em.index + em[0].length);
-      const r = routines.get(fullKey(em[1])) ?? routines.get(shortKey(em[1]));
+      const po = /^\s*\(/.exec(text.slice(em.index + em[0].length));
+      const r = pickRoutine(em[1], text, po ? em.index + em[0].length + po[0].length - 1 : -1);
       if (r && r.id !== owner) g.edge(owner, r.id, 'call', g.line(ft, offset + em.index));
     }
     const fn = new RegExp(String.raw`(${NAME})\s*\(`, 'g');
@@ -237,7 +254,7 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
     while ((fm = fn.exec(text))) {
       const key = shortKey(fm[1]);
       if (NOT_FUNCS.has(key) || seen.has(fm.index + fm[1].length)) continue;
-      const r = routines.get(fullKey(fm[1])) ?? routines.get(key);
+      const r = pickRoutine(fm[1], text, fm.index + fm[0].length - 1);
       if (r && r.id !== owner) g.edge(owner, r.id, 'call', g.line(ft, offset + fm.index));
     }
   };
@@ -346,6 +363,24 @@ function statementEnd(m: string, from: number, kw: string): number {
   }
   // sin BEGIN ni $$: hasta el GO si lo hay; si no, hasta el primer ';'
   return nt && /^\s*GO/i.test(nt[0]) ? trimEnd(m, from, limit) : firstSemicolon(m, from, limit);
+}
+
+/** Número de argumentos/parámetros entre el `(` de `open` y su cierre (comas de primer nivel). */
+function countArgs(m: string, open: number): number {
+  let depth = 0;
+  let n = 0;
+  let any = false;
+  for (let i = open; i < m.length; i++) {
+    const c = m[i];
+    if (c === '(') depth++;
+    else if (c === ')') {
+      if (--depth === 0) return any ? n + 1 : 0;
+    } else if (depth === 1) {
+      if (c === ',') n++;
+      else if (!/\s/.test(c)) any = true;
+    }
+  }
+  return any ? n + 1 : 0;
 }
 
 function firstSemicolon(m: string, from: number, limit: number): number {
