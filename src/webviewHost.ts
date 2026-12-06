@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { refineWithCallHierarchy } from './lsp';
+import { recordStatus } from './statusBar';
 import { CodeGraph, FLOW_KINDS, LANGUAGES, Language, SUPPORTED_FILE_RE, SourceFile, detectLanguage, guessLanguage, languageFromVscodeId } from './analyzer';
 import { buildHtml, makeNonce } from './webviewHtml';
 
@@ -42,6 +43,7 @@ export function postGraph(
   focusLine?: number,
 ) {
   const cfg = getConfig();
+  recordStatus(webview, graph, meta);
   void webview.postMessage({
     type: 'graph',
     graph,

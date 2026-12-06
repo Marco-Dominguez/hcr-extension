@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { analyze } from './analyzer';
 import { languageFor, postGraphRefined, revealInText, setupWebview } from './webviewHost';
+import { setActiveView } from './statusBar';
 
 export const VIEW_TYPE = 'hrc.storyView';
 
@@ -40,7 +41,9 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     };
 
     let timer: NodeJS.Timeout | undefined;
+    setActiveView(panel.webview, panel.active);
     const subs: vscode.Disposable[] = [
+      panel.onDidChangeViewState((e) => setActiveView(panel.webview, e.webviewPanel.active)),
       vscode.workspace.onDidChangeTextDocument((e) => {
         if (e.document.uri.toString() !== key) return;
         if (timer) clearTimeout(timer);
@@ -79,6 +82,7 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     ];
 
     panel.onDidDispose(() => {
+      setActiveView(panel.webview, false);
       if (timer) clearTimeout(timer);
       subs.forEach((s) => s.dispose());
       if (StoryEditorProvider.panels.get(key) === panel) StoryEditorProvider.panels.delete(key);

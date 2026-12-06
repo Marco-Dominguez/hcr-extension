@@ -3,6 +3,7 @@ import { StoryEditorProvider, VIEW_TYPE } from './storyEditor';
 import { StoryPanel } from './storyPanel';
 import { ALL_EXTENSIONS, COMPONENT_EXTENSIONS, LANGUAGES, LANGUAGE_IDS } from './analyzer';
 import { SUPPORTED_EXT, getConfig } from './webviewHost';
+import { initStatusBar } from './statusBar';
 
 function supportedNames(): string {
   const names = [...LANGUAGE_IDS.map((l) => LANGUAGES[l].name), ...Object.values(COMPONENT_EXTENSIONS)];
@@ -10,6 +11,7 @@ function supportedNames(): string {
 }
 
 export function activate(ctx: vscode.ExtensionContext) {
+  initStatusBar(ctx);
   ctx.subscriptions.push(
     StoryEditorProvider.register(ctx),
     vscode.commands.registerCommand('hrc.toggleView', (uri?: vscode.Uri) => toggleView(uri)),

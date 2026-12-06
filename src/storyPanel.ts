@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { SourceFile, analyze } from './analyzer';
 import { postGraph, postGraphRefined, revealInText, setupWebview, splitPasted } from './webviewHost';
+import { setActiveView } from './statusBar';
 
 type Source = { kind: 'uris'; uris: vscode.Uri[]; title: string } | { kind: 'paste' };
 
@@ -32,6 +33,8 @@ export class StoryPanel {
   ) {
     setupWebview(panel.webview, ctx.extensionUri);
     panel.onDidDispose(() => this.dispose(), null, this.disposables);
+    setActiveView(panel.webview, panel.active);
+    panel.onDidChangeViewState((e) => setActiveView(panel.webview, e.webviewPanel.active), null, this.disposables);
     panel.webview.onDidReceiveMessage((m) => this.onMessage(m), null, this.disposables);
 
     if (source.kind === 'uris') {
@@ -120,6 +123,7 @@ export class StoryPanel {
   }
 
   private dispose() {
+    setActiveView(this.panel.webview, false);
     if (this.timer) clearTimeout(this.timer);
     this.disposables.forEach((d) => d.dispose());
   }

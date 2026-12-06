@@ -211,6 +211,6 @@ Lo más que se puede hacer es mostrar todas las opciones posibles, como ya ocurr
 ## 5. Otros pendientes de la vista
 
 - [ ] Verificar dentro de VS Code que `Ctrl+F` llega al webview y que el ancho de las tarjetas usa la fuente del editor.
-- [ ] Contribución a la barra de estado (archivo actual / modo de análisis).
+- [x] Contribución a la barra de estado (archivo actual / modo de análisis).
 - [ ] Colores de sintaxis tomados del tema activo.
 - [ ] Lenguajes que faltan: ver la sección 0.
