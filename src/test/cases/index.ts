@@ -44,5 +44,6 @@ import * as rbMix from './ruby-mixins';
 import * as rbTypes from './ruby-tipos';
 import * as exProto from './elixir-protocolos';
 import * as exUse from './elixir-use';
+import * as exImp from './elixir-import';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp];

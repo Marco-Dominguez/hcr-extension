@@ -81,6 +81,8 @@ interface Mod {
   functions: Map<string, CodeNode>;
   /** `use X`: módulos cuyo `__using__` inyecta funciones */
   uses: string[];
+  /** `import Mod, only: […]`: funciones que se pueden llamar sin módulo */
+  imports: Array<{ name: string; only?: Set<string>; except?: Set<string> }>;
 }
 
 export function analyzeElixir(files: SourceFile[]): CodeGraph {
@@ -119,8 +121,13 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
       const node = g.add(ft, { name: fm.name.split('.').pop()!, label: fm.name, kind, start: fm.start, end: fm.end, signature, exported: true, code: g.code(ft, fm.start, fm.end) });
       if (fm.proto) implementsOf.push({ mod: fm.name, iface: fm.proto, line: node.line });
       for (const bm of m.slice(fm.start, fm.end).matchAll(/@behaviour\s+([A-Z][\w.]*)/g)) implementsOf.push({ mod: fm.name, iface: bm[1], line: node.line });
-      const mod: Mod = { name: fm.name, node, ft, start: fm.start, end: fm.end, aliases: new Map(), functions: new Map(), uses: [] };
+      const mod: Mod = { name: fm.name, node, ft, start: fm.start, end: fm.end, aliases: new Map(), functions: new Map(), uses: [], imports: [] };
       for (const um of m.slice(fm.start, fm.end).matchAll(/(?:^|\n)[ \t]*use\s+([A-Z][\w.]*)/g)) mod.uses.push(um[1]);
+      // `import Mod` / `import Mod, only: [f: 1, g: 2]` / `except: [...]`
+      for (const im of m.slice(fm.start, fm.end).matchAll(/(?:^|\n)[ \t]*import\s+([A-Z][\w.]*)(?:\s*,\s*(only|except):\s*\[([^\]]*)\])?/g)) {
+        const names = im[3] ? new Set([...im[3].matchAll(/([a-z_]\w*[?!]?)\s*:/g)].map((x) => x[1])) : undefined;
+        mod.imports.push({ name: im[1], only: im[2] === 'only' ? names : undefined, except: im[2] === 'except' ? names : undefined });
+      }
       modules.push(mod);
       byName.set(fm.name, mod);
       // alias A.B / alias A.B, as: C / alias A.{B, C}
@@ -200,6 +207,17 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
           const um = resolveModule(b.mod, u);
           node = um?.functions.has('__using__') ? um.functions.get(fn) : undefined;
           if (node) break;
+        }
+      // o importadas con `import Mod` (respetando `only:` / `except:`)
+      if (!node && !modName)
+        for (const imp of b.mod.imports) {
+          if (imp.only && !imp.only.has(fn)) continue;
+          if (imp.except?.has(fn)) continue;
+          const node2 = resolveModule(b.mod, imp.name)?.functions.get(fn);
+          if (node2 && node2.exported !== false) {
+            node = node2;
+            break;
+          }
         }
       if (node) g.edge(b.node.id, node.id, 'call', g.line(b.ft, b.start + m.index));
     }

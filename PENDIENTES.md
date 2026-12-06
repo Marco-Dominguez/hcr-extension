@@ -173,7 +173,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### Elixir
 - [x] `apply(Mod, :fun, args)` / `Kernel.apply` con módulo y átomo escritos tal cual; `defprotocol` es una interfaz y cada `defimpl P, for: T` la implementa (la función del protocolo llama a cada implementación); `@behaviour B` implementa `B` y cada `@callback` apunta a la función del mismo nombre.
 - [x] `use X` con un `__using__` del proyecto: el módulo extiende a X y las funciones definidas en su `quote` se pueden llamar sin módulo; `GenServer.call/cast/start_link(__MODULE__, …)` llega a `handle_call`/`handle_cast`/`init` del módulo destino. Las macros de librerías (Phoenix, Ecto) no se expanden.
-- [ ] `import` sin calificar: `foo()` importado de otro módulo solo se resuelve si el nombre es único.
+- [x] `import Mod` (con `only:` / `except:`): `foo()` sin módulo se busca en el propio módulo y después en los importados, respetando las listas (las funciones privadas no se importan).
 - [ ] Captures `&Mod.fun/1` sí; captures anónimas (`&(&1 + 1)`) y pipes hacia funciones locales anónimas no.
 
 ### SQL
