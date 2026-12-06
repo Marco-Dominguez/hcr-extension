@@ -103,7 +103,7 @@ export function commandCalls(text: string, name: string, caseInsensitive = false
 
 export function analyzeShell(files: SourceFile[]): CodeGraph {
   const g = new GraphBuilder('shell');
-  const funcs: Array<{ node: CodeNode; ft: FileText; bodyStart: number; bodyEnd: number }> = [];
+  const funcs: Array<{ node: CodeNode; ft: FileText; start: number; bodyStart: number; bodyEnd: number }> = [];
   const modules: Array<{ node: CodeNode; ft: FileText; lines: number[] }> = [];
   const byName = new Map<string, CodeNode>();
   /** Todas las definiciones de cada nombre (puede haber una por archivo). */
@@ -120,11 +120,12 @@ export function analyzeShell(files: SourceFile[]): CodeGraph {
       const open = m.index + m[0].length - 1;
       const close = matchClose(ft.masked, open);
       const node = g.add(ft, { name, kind: 'function', start, end: close + 1, signature: `${name}()` });
-      funcs.push({ node, ft, bodyStart: open + 1, bodyEnd: close });
+      funcs.push({ node, ft, start, bodyStart: open + 1, bodyEnd: close });
       if (!byName.has(name)) byName.set(name, node);
       allByName.set(name, [...(allByName.get(name) ?? []), node]);
       ranges.push([node.line, node.endLine]);
-      re.lastIndex = close + 1;
+      // se sigue buscando dentro del cuerpo: funciones definidas dentro de otras
+      re.lastIndex = open + 1;
     }
     const top = linesOutside(ft.lines.length, ranges);
     const mod = g.addModule(ft, top);
@@ -195,12 +196,29 @@ export function analyzeShell(files: SourceFile[]): CodeGraph {
     if (!reachCache.has(file)) reachCache.set(file, reach(file));
     return all.find((n) => reachCache.get(file)!.has(n.file)) ?? all[0];
   };
+  // `alias dp='deploy --prod'`: usar el alias es llamar a la función
+  const aliases = new Map<string, string>();
+  for (const f of files)
+    for (const m of f.text.matchAll(/(?:^|[;&|{(\s])alias[ \t]+([\w.\-]+)=(['"]?)[ \t]*([\w:.\-]+)/gm)) if (byName.has(m[3])) aliases.set(m[1], m[3]);
   const scan = (owner: CodeNode, ft: FileText, text: string, offset: number) => {
     for (const name of byName.keys())
       for (const p of commandCalls(text, name)) g.edge(owner.id, pick(name, ft.file).id, 'call', g.line(ft, offset + p));
+    for (const [alias, name] of aliases)
+      if (!byName.has(alias))
+        for (const p of commandCalls(text, alias)) g.edge(owner.id, pick(name, ft.file).id, 'call', g.line(ft, offset + p));
     for (const [name, p] of indirect(ft, text, offset)) g.edge(owner.id, pick(name, ft.file).id, 'call', g.line(ft, offset + p));
   };
-  for (const fn of funcs) scan(fn.node, fn.ft, fn.ft.masked.slice(fn.bodyStart, fn.bodyEnd), fn.bodyStart);
+  for (const fn of funcs) {
+    // lo que va dentro de una función anidada cuenta para la anidada, no para la de afuera
+    let body = fn.ft.masked.slice(fn.bodyStart, fn.bodyEnd);
+    for (const inner of funcs)
+      if (inner !== fn && inner.ft === fn.ft && inner.start >= fn.bodyStart && inner.bodyEnd < fn.bodyEnd) {
+        const a = inner.start - fn.bodyStart;
+        const b = inner.bodyEnd + 1 - fn.bodyStart;
+        body = body.slice(0, a) + blank(body.slice(a, b)) + body.slice(b);
+      }
+    scan(fn.node, fn.ft, body, fn.bodyStart);
+  }
   for (const md of modules)
     for (const l of md.lines) {
       const start = md.ft.starts[l];
