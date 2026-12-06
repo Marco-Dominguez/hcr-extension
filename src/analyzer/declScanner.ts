@@ -495,13 +495,14 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
   /** función libre -> tipo que devuelve (`-> impl Inventory`, `-> Box<dyn Inventory>`, `-> Order`, `-> Result<Order, E>`). */
   const returnTypes = new Map<string, string>();
   for (const { node, f, type } of pending) {
-    if (type) continue;
     const ret = /(?:->|\)\s*:)\s*([^{=]+)$/.exec(f.header);
     if (!ret) continue;
     const r = ret[1].replace(/\bwhere\b[\s\S]*$/, '').trim();
     const inner = /^(?:Result|Option|Box|Rc|Arc)\s*<\s*(?:dyn\s+)?([^,>]+)/.exec(r)?.[1] ?? r;
-    const t = mainTypeName(cleanType(inner), idx);
-    if (t && idx.type(t)) returnTypes.set(node.name, t);
+    let t = mainTypeName(cleanType(inner), idx);
+    if (t === D.selfType && type) t = type.node.name;
+    // métodos: `Tipo.metodo` (para `let o = repo.find(id)?;`)
+    if (t && idx.type(t)) returnTypes.set(type ? `${type.node.name}.${node.name}` : node.name, t);
   }
 
   for (const { node, f, type } of pending) {
@@ -532,9 +533,36 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
         // `let inv = make_inventory();` con `fn make_inventory() -> impl Inventory` (o `-> Box<dyn Inventory>`, `-> Order`)
         const call = !t && /^\s*(?:await\s+|try[?!]?\s+)?([a-z_]\w*)\s*\(/.exec(lm[3] ?? '');
         if (call) t = returnTypes.get(call[1]);
+        // `repo.find(id)?` / `self.repo.find(id).unwrap()`: tipo que devuelve el método del receptor conocido
+        const mcall = !t && /^\s*(?:await\s+|try[?!]?\s+)?(?:(\w+)\s*\.\s*)?(\w+)\s*\.\s*(\w+)\s*\(/.exec(lm[3] ?? '');
+        if (mcall) {
+          const recv = mcall[1]
+            ? D.selfWords.includes(mcall[1]) && type
+              ? type.fields.get(mcall[2])
+              : undefined
+            : D.selfWords.includes(mcall[2])
+              ? type?.node.name
+              : locals.get(mcall[2]);
+          if (recv) t = returnTypes.get(`${recv}.${mcall[3]}`);
+        }
       }
       if (t && idx.type(t)) locals.set(lm[1], t);
       addTypeMentions(idx, g.edges, node.id, lm[2] ?? '', f.ft.file, g.line(f.ft, f.bodyStart + lm.index));
+    }
+    // closures de Rust: `|o: &Order| …` (anotado) y `orders.iter().map(|o| o.total())` con `orders: Vec<Order>`
+    if (D.lang === 'rust') {
+      for (const cm of raw.matchAll(/\|\s*([^|]*)\|/g))
+        for (const p of colonParams(cm[1])) {
+          const t = mainTypeName(cleanType(p.type), idx);
+          if (t && idx.type(t)) locals.set(p.name.replace(/^mut\s+/, ''), t);
+        }
+      const declared = new Map<string, string>();
+      for (const p of colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose))) declared.set(p.name, p.type);
+      if (type) for (const fm of type.node.code.matchAll(/\b([a-z_]\w*)\s*:\s*([^,\n}]+)/g)) if (!declared.has(fm[1])) declared.set(fm[1], fm[2]);
+      for (const cm of raw.matchAll(/(?:self\s*\.\s*)?([a-z_]\w*)\s*\.\s*(?:iter|iter_mut|into_iter)\s*\(\s*\)(?:\s*\.\s*\w+\s*\([^()|]*\))*\s*\.\s*\w+\s*\(\s*(?:move\s*)?\|\s*&*\s*(?:mut\s+)?([a-z_]\w*)\s*\|/g)) {
+        const elem = /(?:Vec|VecDeque|HashSet|BTreeSet|\[)\s*<?\s*&?\s*([A-Z]\w*)/.exec(declared.get(cm[1]) ?? '')?.[1];
+        if (elem && idx.type(elem)) locals.set(cm[2], elem);
+      }
     }
     const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: D.selfWords, file: f.ft.file };
     const scopes = D.implicitParam ? lambdaScopes(raw, f, type, locals) : [];
