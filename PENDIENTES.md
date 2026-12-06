@@ -32,6 +32,9 @@ Sesión detenida al ~85 % del límite de 5 horas (2026-12-06) para dejar margen;
   `@property` de Python, interfaz → implementaciones (Kotlin/Swift/Rust/C++), constructor primario de Kotlin/Scala,
   `&:simbolo` de Ruby.
   Los puntos que no tengan solución razonable (p. ej. «unir con resolvers del backend») se dejan anotados con el motivo.
+  Avance (2026-12-06, tarde): hechos Java, Go, PHP, Dart, Bash, PowerShell, GraphQL, Protobuf, Kotlin, Swift, Rust,
+  Ruby, Elixir y el primer punto de SQL; siguen el resto de SQL, C/C++ y Scala.
+  Ojo: la herramienta Bash colapsa `\\` incluso en heredocs; escribir código con regex con Write/Edit, no con scripts.
 - Al terminar los pendientes: `npm run package` y `code --install-extension horizontal-code-reader-0.1.0.vsix --force`,
   y **detenerse a esperar instrucciones**.
 - Pruebas: `npm test` (muestras en `samples/` con `src/test/checks/`, casos en línea en `src/test/cases/`).
