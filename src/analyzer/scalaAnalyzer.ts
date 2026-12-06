@@ -88,7 +88,7 @@ function scalaDialect(classNames: Set<string>): DeclDialect {
       /object/.test(kw) ? (name && classNames.has(name) ? 'members' : 'class') : kw === 'trait' ? 'interface' : kw === 'enum' ? 'enum' : /case/.test(kw) ? 'record' : 'class',
     membersTarget: (_kw, name) => ({ target: name, bases: [] }),
     basesOf: scalaBases,
-    funcRe: new RegExp(String.raw`(?<![\w.])${MODS}def\s+(?!this\b)()([A-Za-z_]\w*)`, 'g'),
+    funcRe: new RegExp(String.raw`(?<![\w.])${MODS}def\s+(?!this\b)()([A-Za-z_]\w*|[+\-*/%<>=!&|^~:]+(?=\s*[(\[]))`, 'g'),
     ctorRe: /(?<![\w.])def\s+this(?=\s*\()/g,
     fieldRe: new RegExp(String.raw`(?<=^|[\n}{])[ \t]*${MODS}(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\], ]+?)\s*(?=[=\n]|$)`, 'g'),
     headerFieldRe: /(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\]]+)/g,

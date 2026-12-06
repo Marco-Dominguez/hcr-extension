@@ -60,5 +60,6 @@ import * as cppNs from './cpp-namespaces';
 import * as cppCb from './cpp-callbacks';
 import * as cppRaw from './cpp-raw-strings';
 import * as scBraces from './scala-sin-llaves';
+import * as scBare from './scala-sin-parentesis';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg, sqlOver, sqlCode, cppPre, cppTpl, cppOver, cppAuto, cppNs, cppCb, cppRaw, scBraces];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg, sqlOver, sqlCode, cppPre, cppTpl, cppOver, cppAuto, cppNs, cppCb, cppRaw, scBraces, scBare];

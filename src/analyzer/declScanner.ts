@@ -255,7 +255,8 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
         }
       }
       const end = bodyEnd >= 0 ? bodyEnd + (m[bodyEnd] === '}' ? 1 : 0) : j;
-      funcs.push({ name, receiver, start, paramsOpen: p, paramsClose: pc, bodyStart, bodyEnd, end, isCtor, ft, header: m.slice(start, bodyStart >= 0 ? bodyStart - 1 : j) });
+      // Scala: `def total: Double = …` sin paréntesis se usa como `order.total`
+      funcs.push({ name, receiver, start, paramsOpen: p, paramsClose: pc, bodyStart, bodyEnd, end, isCtor, ft, header: m.slice(start, bodyStart >= 0 ? bodyStart - 1 : j), isProp: noParams && D.lang === 'scala' ? true : undefined });
     };
     D.funcRe.lastIndex = 0;
     let fm: RegExpExecArray | null;
@@ -485,6 +486,36 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     return out;
   }
 
+  /**
+   * Lambdas de Scala: `lines.map(_.total)`, `orders.foreach(o => o.ship())`, `xs.foreach { case o => … }`:
+   * el `_` o el parámetro con nombre es el elemento de la colección (`List[Line]`, `Seq[…]`, `Option[…]`…).
+   */
+  function scalaLambdaScopes(raw: string, f: FuncDecl, type: TypeInfo | undefined, locals: Map<string, string>) {
+    const out: Array<{ from: number; to: number; names: Map<string, string>; receiver?: string }> = [];
+    const declared = new Map<string, string>();
+    for (const p of colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose))) declared.set(p.name, p.type);
+    for (const lm of raw.matchAll(/\b(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\], ]+?)\s*=/g)) declared.set(lm[1], lm[2]);
+    if (type) for (const fm of type.node.code.matchAll(/\b(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\], ]+?)\s*(?=[=\n),{]|$)/g)) if (!declared.has(fm[1])) declared.set(fm[1], fm[2]);
+    // parámetros del constructor primario (`class Order(lines: List[Line])`), visibles en todo el cuerpo
+    const hp = type && /^[^(]*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/.exec(type.node.signature);
+    if (hp) for (const p of colonParams(hp[1].replace(/\b(?:val|var|private|protected|override)\b/g, ' '))) if (!declared.has(p.name)) declared.set(p.name, p.type);
+    // `def lines: List[Line] = …` del propio tipo, usado sin paréntesis
+    if (type) for (const fm of type.node.code.matchAll(/\bdef\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\], ]+?)\s*=/g)) if (!declared.has(fm[1])) declared.set(fm[1], fm[2]);
+    const elemOf = (t?: string) => {
+      const m = t && /^(?:List|Seq|IndexedSeq|Vector|Set|Iterable|Iterator|Array|ArrayBuffer|ListBuffer|Option|Some|Future|LazyList|Stream|NonEmptyList)\s*\[\s*([\w.]+)\s*\]/.exec(t.trim());
+      return m && idx.type(m[1]) ? m[1] : undefined;
+    };
+    const re = /(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)\s*([({])\s*(?:case\s+)?(?:\(?\s*([a-z_]\w*)\s*(?::\s*[\w.\[\]]+)?\s*\)?\s*=>)?/g;
+    for (const m of raw.matchAll(re)) {
+      const open = (m.index ?? 0) + m[0].indexOf(m[3], m[1].length + m[2].length);
+      const close = matchClose(raw, open);
+      const recvType = elemOf(declared.get(m[1]));
+      if (!recvType) continue;
+      out.push({ from: f.bodyStart + open, to: f.bodyStart + close, names: new Map([[m[4] ?? '_', recvType]]) });
+    }
+    return out;
+  }
+
   /** `<T: A + B, U>` y `where T: A` de una cabecera de función -> T -> A (solo tipos del proyecto). */
   function genericBounds(header: string): Map<string, string> {
     const out = new Map<string, string>();
@@ -574,7 +605,15 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
       }
     }
     const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: D.selfWords, file: f.ft.file };
-    const scopes = D.implicitParam ? lambdaScopes(raw, f, type, locals) : [];
+    const scopes = D.implicitParam ? lambdaScopes(raw, f, type, locals) : D.lang === 'scala' ? scalaLambdaScopes(raw, f, type, locals) : [];
+    /** variables visibles en `pos`: las locales más los parámetros de las lambdas que lo contienen */
+    const localsAt = (pos: number) => {
+      const inside = scopes.filter((s) => s.from <= pos && pos < s.to);
+      if (!inside.length) return locals;
+      const names = new Map(locals);
+      for (const s of inside.sort((a, b) => b.to - b.from - (a.to - a.from))) for (const [k, v] of s.names) names.set(k, v);
+      return names;
+    };
     for (const c of findCalls(body, f.bodyStart, { newKeyword: false })) {
       let cctx = c.chain.length === 0 && !D.bareCallsAreMethods ? { ...ctx, typeName: undefined } : ctx;
       // dentro de lambdas: `it` / el parámetro con nombre tienen el tipo del elemento; `apply`/`with` cambian el receptor
@@ -602,10 +641,31 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
       for (const am of body.matchAll(ar)) {
         if (!propNames.has(am[2])) continue;
         const chain = am[1] ? am[1].split(/\s*[?!]?\.\s*/).filter(Boolean) : [];
-        if (chain.length === 0 && locals.has(am[2])) continue;
         const pos = f.bodyStart + (am.index ?? 0);
-        for (const r of resolveCall(idx, ctx, { chain, name: am[2], isNew: false, pos }))
+        const here = localsAt(pos);
+        if (chain.length === 0 && here.has(am[2])) continue;
+        for (const r of resolveCall(idx, { ...ctx, locals: here }, { chain, name: am[2], isNew: false, pos }))
           if (propIds.has(r.id) && r.id !== node.id) g.edge(node.id, r.id, 'call', g.line(f.ft, pos));
+      }
+    }
+    // Scala: operadores y métodos infijos (`a + b` con `def +(o: Money)`, `a combine b`, `list map f`)
+    if (D.lang === 'scala') {
+      const typeOf = (expr: string, pos: number) => {
+        const parts = expr.split(/\s*\.\s*/);
+        const here = localsAt(pos);
+        let t: string | undefined = D.selfWords.includes(parts[0]) ? type?.node.name : here.get(parts[0]) ?? type?.fields.get(parts[0]);
+        for (const p of parts.slice(1)) t = t ? idx.fieldType(t, p) : undefined;
+        return t && idx.type(t) ? t : undefined;
+      };
+      const infix = /([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)[ \t]+(?:([+\-*/%<>=!&|^~:]+)|([a-z]\w*))[ \t]+(?=[\w(_"'{])/g;
+      for (const im of body.matchAll(infix)) {
+        const op = im[2] ?? im[3];
+        if (op === '=' || op === '=>' || op === '<-' || /^(if|then|else|match|with|extends|yield|do|case|new|return|throw|val|var|def|for|while|try|catch|finally|import|package)$/.test(op)) continue;
+        const pos = f.bodyStart + (im.index ?? 0);
+        const t = typeOf(im[1], pos);
+        if (!t) continue;
+        const ms = idx.findMethod(t, op);
+        for (const id of ms.slice(0, 1)) if (id !== node.id) g.edge(node.id, id, 'call', g.line(f.ft, pos));
       }
     }
   }
