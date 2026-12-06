@@ -5,5 +5,6 @@ import * as c2 from './php-use-con-alias';
 import * as c3 from './php-traits';
 import * as c4 from './dart-metodos-de-extension';
 import * as c5 from './python-property';
+import * as javaRefs from './java-referencias-a-metodos';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs];

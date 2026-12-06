@@ -11,6 +11,7 @@ export function maskJava(src: string): string {
 }
 
 export const JAVA: BraceDialect = {
+  methodRefs: true,
   lang: 'java',
   mask: maskJava,
   typeRe: KEYWORD_TYPE_RE,

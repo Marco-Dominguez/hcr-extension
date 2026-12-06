@@ -46,6 +46,8 @@ export interface BraceDialect {
   moduleNode: boolean;
   /** Alias de tipos declarados en los archivos (alias -> nombre real). */
   aliases?: (files: SourceFile[]) => Map<string, string>;
+  /** Referencias a métodos `Tipo::metodo` / `this::metodo` (Java). */
+  methodRefs?: boolean;
   /** Bases que se declaran dentro del cuerpo del tipo (`use MiTrait;` en PHP). Recibe el cuerpo enmascarado. */
   bodyBases?: (body: string) => string[];
   /** Palabras que se refieren a la instancia actual (`this`, `self`…). */
@@ -630,6 +632,15 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
     for (const c of findCalls(body, pm.bodyStart, { newKeyword: true })) {
       for (const r of resolveCall(idx, ctx, c)) {
         if (r.id !== pm.owner.id || r.kind === 'call') edges.add(pm.owner.id, r.id, r.kind, posToLine(starts, c.pos));
+      }
+    }
+    // referencias a métodos (Java): this::tax, Item::cost, repo::save, Order::new
+    if (D.methodRefs) {
+      const mr = /(?<![\w.])([A-Za-z_]\w*)\s*::\s*([A-Za-z_]\w*)\b/g;
+      while ((lm = mr.exec(body))) {
+        const pos = pm.bodyStart + lm.index;
+        const site = lm[2] === 'new' ? { chain: [], name: lm[1], isNew: true, pos } : { chain: [lm[1]], name: lm[2], isNew: false, pos };
+        for (const r of resolveCall(idx, ctx, site)) if (r.id !== pm.owner.id) edges.add(pm.owner.id, r.id, r.kind, posToLine(starts, pos));
       }
     }
     // constructores: super(...) / this(...) dentro del cuerpo (Java) o : base(...) / : this(...) (C#, Dart)
