@@ -114,7 +114,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### Dart / Flutter
 - [ ] Probar con proyectos reales de Flutter.
-- [ ] Mostrar el árbol de widgets de `build()` como un bloque, igual que el «template» de Vue.
+- [x] Árbol de widgets de `build()` enlazado como el «template» de Vue: `Hijo(...)` llama al `build` del hijo (o de `_HijoState`), y los callbacks `onPressed: _metodo` son llamadas.
 - [x] Métodos de extensión (`extension X on Y`) resueltos desde el tipo extendido.
 - [ ] Getters/setters con cuerpo de bloque y `setState`.
 
