@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { CodeGraph, Language, SourceFile, detectLanguage, guessLanguage } from './analyzer';
 import { buildHtml, makeNonce } from './webviewHtml';
 
-export const SUPPORTED_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/i;
+export const SUPPORTED_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|vue|svelte|astro)$/i;
 
 export function getConfig() {
   const c = vscode.workspace.getConfiguration('hrc');

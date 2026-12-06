@@ -4,7 +4,7 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **C#**, **JavaScript** y **Python**.
+Lenguajes: **TypeScript**, **C#**, **JavaScript** y **Python**, más componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`).
 
 ## Uso
 
@@ -46,6 +46,9 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
 
 - **TypeScript / JavaScript**: usa el compilador oficial de TypeScript (empaquetado en la extensión) con su *type checker*,
   así que resuelve imports entre archivos, `new Clase()`, `this.campo.metodo()` y funciones pasadas como callback.
+- **Vue / Svelte / Astro**: el `<script>` (o el frontmatter de Astro) se analiza como TypeScript/JavaScript, con los mismos números de línea del archivo.
+  Vue también admite la Options API (`methods`, `computed`, `watch` y `this.metodo()`). El template se muestra como un bloque
+  «Componente · template» con flechas hacia las funciones que usa (eventos, interpolaciones, directivas) y hacia los componentes hijos.
 - **C#** y **Python**: analizadores heurísticos (sin compilar) que detectan tipos, miembros y llamadas, y resuelven receptores
   usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
   o con sobrecargas ambiguas.

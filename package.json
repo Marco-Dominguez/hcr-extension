@@ -1,7 +1,7 @@
 {
   "name": "horizontal-code-reader",
   "displayName": "HCR – Horizontal Code Reader",
-  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, C#, JavaScript y Python.",
+  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, JavaScript, C#, Python, Vue, Svelte y Astro.",
   "version": "0.1.0",
   "publisher": "md",
   "license": "MIT",
@@ -18,7 +18,10 @@
     "code flow",
     "visualization",
     "typescript",
-    "csharp"
+    "csharp",
+    "vue",
+    "svelte",
+    "astro"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [],
@@ -38,7 +41,10 @@
           { "filenamePattern": "*.mjs" },
           { "filenamePattern": "*.cjs" },
           { "filenamePattern": "*.cs" },
-          { "filenamePattern": "*.py" }
+          { "filenamePattern": "*.py" },
+          { "filenamePattern": "*.vue" },
+          { "filenamePattern": "*.svelte" },
+          { "filenamePattern": "*.astro" }
         ]
       }
     ],
@@ -76,7 +82,7 @@
         {
           "command": "hrc.toggleView",
           "group": "navigation@-10",
-          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/ || activeCustomEditorId == 'hrc.storyView'"
+          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|vue|svelte|astro)$/ || activeCustomEditorId == 'hrc.storyView'"
         }
       ],
       "explorer/context": [
@@ -88,14 +94,14 @@
         {
           "command": "hrc.visualizeFiles",
           "group": "navigation@90",
-          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/"
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|vue|svelte|astro)$/"
         }
       ],
       "editor/title/context": [
         {
           "command": "hrc.toggleView",
           "group": "navigation",
-          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/"
+          "when": "resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|vue|svelte|astro)$/"
         }
       ],
       "commandPalette": [
@@ -110,7 +116,7 @@
         "command": "hrc.toggleView",
         "key": "ctrl+alt+h",
         "mac": "cmd+alt+h",
-        "when": "editorTextFocus && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py)$/ || activeCustomEditorId == 'hrc.storyView'"
+        "when": "editorTextFocus && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|vue|svelte|astro)$/ || activeCustomEditorId == 'hrc.storyView'"
       }
     ],
     "configuration": {

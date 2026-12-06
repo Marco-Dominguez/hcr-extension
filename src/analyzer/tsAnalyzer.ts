@@ -73,6 +73,17 @@ export function analyzeTypeScript(files: SourceFile[]): CodeGraph {
   const typeUses: Array<{ owner: string; node: ts.Node; sf: ts.SourceFile; kind: 'uses' | 'extends' | 'implements' }> = [];
   const classCtor = new Map<string, string>(); // classId -> ctorId
   const nodesById = new Map<string, CodeNode>();
+  /** Componentes Vue (Options API): id del componente -> nombre de miembro -> id */
+  const vueMembers = new Map<string, Map<string, string>>();
+  /** `this.x()` dentro de un componente Vue (Options API): se resuelve por nombre. */
+  const vueThisTarget = (owner: string, e: ts.Expression): string | undefined => {
+    const comp = nodesById.get(owner)?.parent;
+    const members = comp ? vueMembers.get(comp) : undefined;
+    if (!members) return undefined;
+    e = skipParens(e);
+    if (ts.isPropertyAccessExpression(e) && e.expression.kind === ts.SyntaxKind.ThisKeyword) return members.get(e.name.text);
+    return undefined;
+  };
 
   for (const f of files) {
     const sf = program.getSourceFile(norm(virtualPath(f)));
@@ -196,6 +207,8 @@ export function analyzeTypeScript(files: SourceFile[]): CodeGraph {
           }
         }
         if (!used) topLevel.push(stmt);
+      } else if (ts.isExportAssignment(stmt) && /\.vue$/i.test(file) && vueOptionsObject(stmt.expression)) {
+        collectVueOptions(sf, file, language, stmt, vueOptionsObject(stmt.expression)!);
       } else if (ts.isModuleDeclaration(stmt)) {
         // namespaces: no se descienden por simplicidad
       } else if (!ts.isImportDeclaration(stmt) && !ts.isImportEqualsDeclaration(stmt) && !ts.isExportDeclaration(stmt)) {
@@ -288,6 +301,62 @@ export function analyzeTypeScript(files: SourceFile[]): CodeGraph {
     }
   }
 
+  /**
+   * Vue Options API: `export default { methods: {...}, computed: {...}, mounted() {} }`
+   * (o envuelto en `defineComponent(...)`). El componente se modela como una clase y
+   * sus métodos como miembros; `this.x()` se resuelve por nombre entre ellos.
+   */
+  function collectVueOptions(sf: ts.SourceFile, file: string, language: Language, stmt: ts.Node, obj: ts.ObjectLiteralExpression) {
+    const name = baseName(file).replace(/\.vue$/i, '');
+    const c = mkNode(sf, file, language, stmt, name, 'class', { exported: true }, objectSummary(sf, stmt, obj));
+    c.signature = `componente ${name} (Options API)`;
+    const members = new Map<string, string>();
+    vueMembers.set(c.id, members);
+    const addMethod = (decl: ts.Node, mname: string, fn: ts.SignatureDeclarationBase & { body?: ts.Node }, group?: string) => {
+      const n = mkNode(sf, file, language, decl, mname, 'method', {
+        parent: c.id,
+        label: `${name}.${mname}`,
+        isAsync: hasAsync(fn),
+      });
+      n.signature = oneLine(`${group ? group + ': ' : ''}${signatureOf(sf, decl, fn.body)}`);
+      edges.add(c.id, n.id, 'member');
+      if (fn.body) bodies.push({ owner: n.id, node: fn.body, sf });
+      addFnTypeUses(n.id, sf, fn);
+      if (!members.has(mname)) members.set(mname, n.id);
+    };
+    const fnOf = (p: ts.ObjectLiteralElementLike): (ts.SignatureDeclarationBase & { body?: ts.Node }) | undefined => {
+      if (ts.isMethodDeclaration(p)) return p;
+      if (ts.isPropertyAssignment(p)) {
+        const init = skipParens(p.initializer);
+        if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) return init;
+      }
+      return undefined;
+    };
+    for (const p of obj.properties) {
+      if (!p.name) continue;
+      const key = propName(p.name);
+      if (ts.isPropertyAssignment(p) && ['methods', 'computed', 'watch'].includes(key)) {
+        const inner = skipParens(p.initializer);
+        if (!ts.isObjectLiteralExpression(inner)) continue;
+        for (const q of inner.properties) {
+          if (!q.name) continue;
+          const fn = fnOf(q);
+          if (fn) addMethod(q, propName(q.name), fn, key === 'methods' ? undefined : key);
+          else if (ts.isPropertyAssignment(q) && ts.isObjectLiteralExpression(skipParens(q.initializer))) {
+            // computed: { x: { get() {}, set(v) {} } }
+            for (const r of (skipParens(q.initializer) as ts.ObjectLiteralExpression).properties) {
+              const g = r.name && fnOf(r);
+              if (g) addMethod(r, `${propName(q.name)}.${propName(r.name!)}`, g, key);
+            }
+          }
+        }
+      } else {
+        const fn = fnOf(p);
+        if (fn) addMethod(p, key, fn);
+      }
+    }
+  }
+
   // --- Resolución de símbolos ------------------------------------------------
   function resolveDecl(node: ts.Node): string | undefined {
     let sym: ts.Symbol | undefined;
@@ -339,7 +408,10 @@ export function analyzeTypeScript(files: SourceFile[]): CodeGraph {
   for (const { owner, node, sf } of bodies) {
     const visit = (n: ts.Node) => {
       if (ts.isCallExpression(n)) {
-        const target = n.expression.kind === ts.SyntaxKind.SuperKeyword ? superCtor(owner) : resolveDecl(calleeNameNode(n.expression));
+        const target =
+          n.expression.kind === ts.SyntaxKind.SuperKeyword
+            ? superCtor(owner)
+            : resolveDecl(calleeNameNode(n.expression)) ?? vueThisTarget(owner, n.expression);
         if (target) edges.add(owner, target, isFlowId(target) ? 'call' : 'uses', lineOf(sf, n.getStart(sf)));
         // funciones pasadas como callback: items.map(calcLine)
         for (const a of n.arguments) {
@@ -442,6 +514,43 @@ export function dedent(code: string): string {
   min = Math.min(min, firstIndent);
   if (!isFinite(min) || min === 0) return lines.join('\n').replace(/\s+$/, '');
   return lines.map((l) => l.slice(Math.min(min, /^[ \t]*/.exec(l)![0].length))).join('\n').replace(/\s+$/, '');
+}
+
+/** Objeto de opciones de un componente Vue: `{...}` o `defineComponent({...})`. */
+function vueOptionsObject(e: ts.Expression): ts.ObjectLiteralExpression | undefined {
+  e = skipParens(e);
+  if (ts.isObjectLiteralExpression(e)) return e;
+  if (ts.isCallExpression(e) && e.arguments.length && /^(defineComponent|Vue\.extend|extend)$/.test(e.expression.getText())) {
+    const a = skipParens(e.arguments[0]);
+    if (ts.isObjectLiteralExpression(a)) return a;
+  }
+  return undefined;
+}
+
+/** Código del objeto de opciones con los cuerpos de las funciones colapsados a `{ … }`. */
+function objectSummary(sf: ts.SourceFile, stmt: ts.Node, obj: ts.ObjectLiteralExpression): string {
+  const start = lineStart(sf.text, stmt.getStart(sf));
+  const cuts: Array<[number, number]> = [];
+  const visit = (n: ts.Node) => {
+    let body: ts.Node | undefined;
+    if (ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n)) body = n.body;
+    else if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) body = n.body;
+    if (body && ts.isBlock(body) && body.getText(sf).includes('\n')) {
+      cuts.push([body.getStart(sf), body.getEnd()]);
+      return;
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(obj);
+  cuts.sort((a, b) => a[0] - b[0]);
+  let out = '';
+  let pos = start;
+  for (const [s, e] of cuts) {
+    out += sf.text.slice(pos, s) + '{ … }';
+    pos = e;
+  }
+  out += sf.text.slice(pos, stmt.getEnd());
+  return dedent(out);
 }
 
 /** Código de la clase con los cuerpos de los métodos colapsados a `{ … }`. */

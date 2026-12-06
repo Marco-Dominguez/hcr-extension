@@ -1,0 +1,11 @@
+---
+const { product } = Astro.props;
+
+function price(value: number) {
+  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(value);
+}
+---
+<article>
+  <h2>{product.name}</h2>
+  <p>{price(product.price)}</p>
+</article>

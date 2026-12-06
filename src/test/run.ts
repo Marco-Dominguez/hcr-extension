@@ -10,7 +10,7 @@ function collect(dir: string): SourceFile[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...collect(p));
-    else if (/\.(ts|tsx|js|jsx|cs|py)$/.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
+    else if (/\.(ts|tsx|js|jsx|cs|py|vue|svelte|astro)$/.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
   }
   return out;
 }
@@ -23,7 +23,7 @@ function expectEdge(g: ReturnType<typeof analyze>, from: string, to: string, kin
   if (!ok) failed++;
 }
 
-for (const lang of ['typescript', 'csharp', 'python']) {
+for (const lang of ['typescript', 'csharp', 'python', 'vue', 'svelte', 'astro']) {
   const files = collect(path.join(root, lang));
   const g = analyze(files);
   console.log(`\n=== ${lang}: ${g.nodes.length} nodos, ${g.edges.length} aristas ===`);
@@ -56,6 +56,27 @@ for (const lang of ['typescript', 'csharp', 'python']) {
     expectEdge(g, 'Order', 'OrderStatus', 'uses');
     expectEdge(g, 'OrderItem', 'Product', 'uses');
     expectEdge(g, 'Inventory', 'IInventory', 'implements');
+  } else if (lang === 'vue') {
+    expectEdge(g, 'OrderList · template', 'countPending', 'call');
+    expectEdge(g, 'OrderList · template', 'cancelOrder', 'call');
+    expectEdge(g, 'OrderList · template', 'refresh', 'call');
+    expectEdge(g, 'OrderList · template', 'OrderRow · template', 'call');
+    expectEdge(g, 'cancelOrder', 'refresh', 'call');
+    expectEdge(g, 'refresh', 'fetchOrders', 'call');
+    expectEdge(g, 'fetchOrders', 'parseOrders', 'call');
+    expectEdge(g, 'OrderRow · template', 'OrderRow.formatTotal', 'call');
+    expectEdge(g, 'OrderRow · template', 'OrderRow.cancel', 'call');
+    expectEdge(g, 'OrderRow.cancel', 'OrderRow.canCancel', 'call');
+  } else if (lang === 'svelte') {
+    expectEdge(g, 'Cart · template', 'total', 'call');
+    expectEdge(g, 'Cart · template', 'remove', 'call');
+    expectEdge(g, 'Cart · template', 'CartItem · template', 'call');
+    expectEdge(g, 'total', 'subtotal', 'call');
+    expectEdge(g, 'CartItem · template', 'label', 'call');
+  } else if (lang === 'astro') {
+    expectEdge(g, 'Products · template', 'ProductCard · template', 'call');
+    expectEdge(g, 'loadProducts', 'sortByPrice', 'call');
+    expectEdge(g, 'ProductCard · template', 'price', 'call');
   } else {
     expectEdge(g, 'process_order', 'calculate_order_total', 'call');
     expectEdge(g, 'process_order', 'reserve_order_stock', 'call');

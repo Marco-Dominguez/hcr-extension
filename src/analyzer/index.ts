@@ -1,6 +1,7 @@
 import { analyzeCSharp } from './csharpAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
 import { analyzePython } from './pythonAnalyzer';
+import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } from './sfc';
 import { analyzeTypeScript } from './tsAnalyzer';
 
 export * from './model';
@@ -9,17 +10,27 @@ export * from './model';
 export function analyze(files: SourceFile[]): CodeGraph {
   const groups = new Map<Language, SourceFile[]>();
   const warnings: string[] = [];
+  const components: Array<{ path: string; text: string; info: ExtractedComponent }> = [];
+  const push = (key: Language, f: SourceFile) => {
+    const list = groups.get(key) ?? [];
+    list.push(f);
+    groups.set(key, list);
+  };
   for (const f of files) {
+    // Vue / Svelte / Astro: el script va al analizador de TS; el template se añade después
+    if (frameworkOf(f.path)) {
+      const info = extractComponent(f.path, f.text);
+      components.push({ path: f.path, text: f.text, info });
+      if (info.hasScript) push('typescript', { path: f.path, text: info.script, language: info.language });
+      continue;
+    }
     const lang = f.language ?? detectLanguage(f.path);
     if (!lang) {
       warnings.push(`Lenguaje no soportado: ${f.path}`);
       continue;
     }
     // TS y JS comparten analizador (y pueden importarse entre sí)
-    const key: Language = lang === 'javascript' ? 'typescript' : lang;
-    const list = groups.get(key) ?? [];
-    list.push({ ...f, language: lang });
-    groups.set(key, list);
+    push(lang === 'javascript' ? 'typescript' : lang, { ...f, language: lang });
   }
 
   const result: CodeGraph = { nodes: [], edges: [], files: files.map((f) => f.path), warnings };
@@ -34,6 +45,13 @@ export function analyze(files: SourceFile[]): CodeGraph {
     result.nodes.push(...g.nodes);
     result.edges.push(...g.edges);
     warnings.push(...g.warnings);
+  }
+  if (components.length) {
+    try {
+      addTemplateNodes(result, components);
+    } catch (e) {
+      warnings.push(`Error analizando templates: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   return result;
 }

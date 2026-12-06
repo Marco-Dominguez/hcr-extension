@@ -1,0 +1,20 @@
+---
+import ProductCard from './ProductCard.astro';
+
+interface Product { id: number; name: string; price: number }
+
+async function loadProducts(): Promise<Product[]> {
+  const res = await fetch('https://example.com/products.json');
+  return sortByPrice(await res.json());
+}
+
+function sortByPrice(list: Product[]) {
+  return [...list].sort((a, b) => a.price - b.price);
+}
+
+const products = await loadProducts();
+---
+<main>
+  <h1>Productos</h1>
+  {products.map((p) => <ProductCard product={p} />)}
+</main>
