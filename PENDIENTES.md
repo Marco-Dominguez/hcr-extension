@@ -197,7 +197,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Raw strings (`R"(…)"`, `R"sql(…)sql"`, con prefijos `u8R`/`LR`…) se enmascaran enteros aunque tengan comillas, llaves o saltos de línea dentro; también los separadores de dígitos `1'000'000`, que se leían como chars.
 
 ### Scala
-- [ ] Sintaxis de Scala 3 sin llaves (bloques por indentación con `:`) no se reconoce.
+- [x] Scala 3 sin llaves: `class/trait/object/enum … :` y `def f(…): T =` al final de la línea abren un bloque por indentación, que se lee con llaves virtuales hasta la siguiente línea menos indentada (las marcas `end Nombre` se respetan). Los bloques sin `:` (`extension (c: Circle)`, `given … with`) y las estructuras de control (`if … then`, `match`) no abren bloque propio: quedan dentro de la función que los contiene.
 - [ ] Llamadas sin paréntesis (`order.total`, `_.lineTotal`) y operadores como métodos (`a + b`, `list map f`) no son llamadas.
 - [ ] `implicit`/`given`/`using`, conversiones implícitas y extension methods de Scala 3 no se resuelven.
 - [ ] Pattern matching (`case Foo(x) =>`) no aporta tipos a las variables; `apply`/`unapply` de companion objects no se distinguen.

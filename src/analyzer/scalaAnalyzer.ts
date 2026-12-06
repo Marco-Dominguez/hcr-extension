@@ -4,7 +4,8 @@
  * en la cabecera (`class A(val inv: Inventory)`); `extends Base with T1 with T2`; un `object`
  * con el mismo nombre que una clase es su compañero (sus métodos son del tipo, `A.create()`);
  * `def f: T = …` sin paréntesis, cuerpos de expresión, genéricos con corchetes `[T]`.
- * La sintaxis de Scala 3 sin llaves (solo indentación) no se reconoce.
+ * Scala 3 sin llaves: los bloques por indentación (`class A:`, `def f =` + líneas indentadas) se leen con
+ * llaves virtuales (scala3Braces).
  */
 import { DeclDialect, analyzeDecls, maskBraces } from './declScanner';
 import { mainTypeName } from './heuristic';
@@ -22,18 +23,74 @@ function scalaBases(header: string): Array<{ name: string; kind: 'extends' | 'im
     .filter((b) => b.name);
 }
 
+/**
+ * Scala 3 sin llaves: `class A extends B:` / `object O:` / `trait T:` / `enum E:` al final de la línea, y
+ * `def f(…): T =` al final de la línea, abren un bloque por indentación. Sobre el texto enmascarado (mismo
+ * largo) el `:`/`=` pasa a ser `{` y el `}` se escribe en el salto de línea (o los espacios) que siguen a la
+ * última línea del bloque. Si no hay sitio para todos los cierres (fin de archivo), el bloque llega hasta el final.
+ */
+export function scala3Braces(m: string): string {
+  const out = m.split('');
+  const lines: Array<{ start: number; end: number; indent: number; text: string }> = [];
+  let pos = 0;
+  for (const l of m.split('\n')) {
+    const indent = /^[ \t]*/.exec(l)![0].length;
+    lines.push({ start: pos, end: pos + l.length, indent, text: l.trim() });
+    pos += l.length + 1;
+  }
+  const opener = (t: string): number | undefined => {
+    if (/^(?:@\w+\s+)*(?:(?:private|protected|final|sealed|abstract|implicit|override|open|transparent|inline|case)\s+)*(?:class|trait|object|enum)\b/.test(t) && /[^:]:$/.test(t)) return t.length - 1;
+    if (/\bdef\b/.test(t) && /[^=<>!:]=$/.test(t)) return t.length - 1;
+    return undefined;
+  };
+  const stack: number[] = [];
+  let lastContent = -1;
+  const close = (count: number, before: number) => {
+    // huecos: el salto de línea de la última línea con contenido y el blanco que sigue hasta `before`;
+    // si no alcanzan, el blanco siguiente (el bloque se alarga un poco, pero no hasta el final del archivo)
+    let slot = lastContent >= 0 ? lines[lastContent].end : -1;
+    for (let k = 0; k < count && slot >= 0 && slot < m.length; k++, slot++) {
+      while (slot < m.length && (slot < before ? !/\s/.test(out[slot]) : !/\s/.test(out[slot]) || out[slot] === '}')) slot++;
+      if (slot < m.length) out[slot] = '}';
+    }
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (!ln.text) continue;
+    let pops = 0;
+    while (stack.length && stack[stack.length - 1] >= ln.indent) {
+      stack.pop();
+      pops++;
+    }
+    // `end Geometry` / `end if`: la marca de cierre queda libre para los `}`
+    const marker = /^end\b(?:\s+[\w`]+)?$/.test(ln.text);
+    if (marker) for (let k = ln.start; k < ln.end; k++) out[k] = ' ';
+    if (pops) close(pops, marker ? ln.end : ln.start + ln.indent);
+    if (marker) continue;
+    const op = opener(ln.text);
+    const next = lines.slice(i + 1).find((x) => x.text);
+    if (op !== undefined && next && next.indent > ln.indent && !/^[{]/.test(next.text)) {
+      out[ln.start + ln.indent + op] = '{';
+      stack.push(ln.indent);
+    }
+    lastContent = i;
+  }
+  if (stack.length) close(stack.length, m.length);
+  return out.join('');
+}
+
 function scalaDialect(classNames: Set<string>): DeclDialect {
   return {
     lang: 'scala',
-    mask: (s) => maskBraces(s, { triple: true, charLiterals: true, nestedComments: true }),
-    typeRe: new RegExp(String.raw`(?:^|\n)[ \t]*${MODS}(case\s+class|case\s+object|class|trait|object|enum)\b(?:\s+([A-Za-z_]\w*))?`, 'g'),
+    mask: (s) => scala3Braces(maskBraces(s, { triple: true, charLiterals: true, nestedComments: true })),
+    typeRe: new RegExp(String.raw`(?<=^|[\n}])[ \t]*${MODS}(case\s+class|case\s+object|class|trait|object|enum)\b(?:\s+([A-Za-z_]\w*))?`, 'g'),
     typeKind: (kw, _header, name) =>
       /object/.test(kw) ? (name && classNames.has(name) ? 'members' : 'class') : kw === 'trait' ? 'interface' : kw === 'enum' ? 'enum' : /case/.test(kw) ? 'record' : 'class',
     membersTarget: (_kw, name) => ({ target: name, bases: [] }),
     basesOf: scalaBases,
     funcRe: new RegExp(String.raw`(?<![\w.])${MODS}def\s+(?!this\b)()([A-Za-z_]\w*)`, 'g'),
     ctorRe: /(?<![\w.])def\s+this(?=\s*\()/g,
-    fieldRe: new RegExp(String.raw`(?:^|\n)[ \t]*${MODS}(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\], ]+?)\s*(?=[=\n]|$)`, 'g'),
+    fieldRe: new RegExp(String.raw`(?<=^|[\n}{])[ \t]*${MODS}(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\], ]+?)\s*(?=[=\n]|$)`, 'g'),
     headerFieldRe: /(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\]]+)/g,
     localRe: /\b(?:val|var)\s+([A-Za-z_]\w*)\s*(?::\s*([\w.\[\]]+))?\s*=\s*([^\n]*)/g,
     selfWords: ['this'],
