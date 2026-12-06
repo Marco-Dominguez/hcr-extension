@@ -206,6 +206,7 @@ const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
     expectEdge(g, 'OrderService.build', 'MemoryInventory#constructor', 'call');
     expectEdge(g, 'OrderService#reserve_order_stock', 'MemoryInventory#reserve', 'call');
     expectEdge(g, 'OrderService#process_order', 'OrderService#calculate_order_total', 'call');
+    expectEdge(g, 'OrderService#calculate_order_total', 'OrderItem#line_total', 'call');
     expectEdge(g, 'OrderService#process_order', 'OrderService#reserve_order_stock', 'call');
     expectEdge(g, '▶ shop.rb', 'OrderService.build', 'call');
     expectEdge(g, '▶ shop.rb', 'OrderService#process_order', 'call');

@@ -153,7 +153,8 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] `use` con alias y módulos en archivos separados (`mod x;`) no se resuelven como rutas.
 
 ### Ruby
-- [ ] `&:simbolo` (`items.sum(&:line_total)`), `send`/`public_send`, `method_missing` y `define_method` no se detectan.
+- [x] `&:simbolo` (`items.sum(&:line_total)`), `method(:x)` y `send(:x)`/`public_send(:x)` con símbolo literal se detectan.
+- [ ] `method_missing`, `define_method` y `send` con nombres dinámicos no se detectan.
 - [ ] Llamadas sin paréntesis ni receptor se reconocen solo si el nombre es un método conocido del archivo.
 - [ ] Mixins (`include`/`extend` de módulos) no aportan sus métodos a la clase; `attr_accessor` se ven como campos sin tipo.
 - [ ] El tipo de las variables locales solo se infiere de `Clase.new`; parámetros sin tipo (salvo RBS/Sorbet, no soportados).

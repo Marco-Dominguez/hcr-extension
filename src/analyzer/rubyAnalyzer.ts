@@ -229,6 +229,16 @@ export function analyzeRuby(files: SourceFile[]): CodeGraph {
       if (!site) continue;
       for (const r of resolveCall(idx, ctx, site)) if (r.id !== owner.id || r.kind === 'call') g.edge(owner.id, r.id, r.kind, g.line(ft, pos));
     }
+    // `items.sum(&:line_total)` / `method(:foo)` / `send(:foo)`: el símbolo nombra un método.
+    // El enmascarado deja `:nombre` intacto; sin tipo del receptor, solo si el nombre es de un único método.
+    const sym = /(?:&|\bmethod\(\s*|\b(?:public_)?send\(\s*):([a-z_]\w*[?!]?)/g;
+    while ((m = sym.exec(text))) {
+      if (!methodNames.has(m[1])) continue;
+      const pos = start + m.index;
+      const own = type ? idx.findMethod(type.node.name, m[1]) : [];
+      const cands = !m[0].startsWith('&') && own.length ? own : idx.methodsNamed(m[1]);
+      if (cands.length === 1 && cands[0] !== owner.id) g.edge(owner.id, cands[0], 'call', g.line(ft, pos));
+    }
   };
   for (const b of bodies) scan(b.node, b.ft, b.start, b.end, b.type);
   for (const md of modules) for (const l of md.lines) scan(md.node, md.ft, md.ft.starts[l], md.ft.starts[l + 1] ?? md.ft.masked.length, undefined);
