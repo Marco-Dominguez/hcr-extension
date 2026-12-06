@@ -113,7 +113,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Código mezclado con HTML (plantillas `.php` y `.phtml`): el HTML se ignora y lo que hay en `<?php ?>` / `<?= ?>` va al bloque «▶ archivo».
 
 ### Dart / Flutter
-- [ ] Probar con proyectos reales de Flutter.
+- [x] Probado con una app de varios archivos al estilo real (modelo, repositorio, pantallas): ahora `runApp(App())` enlaza con el `build`, el State se reconoce por `extends State<X>` (no solo por el nombre `_XState`) y `widget.campo.metodo()` usa el tipo del campo del StatefulWidget.
 - [x] Árbol de widgets de `build()` enlazado como el «template» de Vue: `Hijo(...)` llama al `build` del hijo (o de `_HijoState`), y los callbacks `onPressed: _metodo` son llamadas.
 - [x] Métodos de extensión (`extension X on Y`) resueltos desde el tipo extendido.
 - [x] Getters/setters (con cuerpo de bloque o `=>`): el acceso `obj.total` / `obj.x = v` cuenta como llamada; lo que va dentro de `setState(() { … })` cuenta desde el método.
