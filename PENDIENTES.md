@@ -153,7 +153,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### Swift
 - [x] Trailing closures con `$0` o parámetro con nombre (`lines.map { $0.lineTotal() }`, `forEach { line in … }`) usan el tipo del elemento del arreglo declarado (`[OrderLine]`). Sin resolver: `$1`… y el miembro implícito `.pending` / `.make()`, que necesita el tipo esperado por el contexto (solo lo sabe el compilador; el modo exacto con SourceKit-LSP sí lo resuelve).
-- [ ] Protocol extensions con implementación por defecto y `where Self: …` no se distinguen.
+- [x] Protocol extensions: la implementación por defecto se usa solo si el tipo no tiene la suya (`o.log()` -> `Describable.log`, `i.describe()` -> `Invoice.describe`); las de extensiones con restricción llevan `· where Self: …` en la firma. Que el tipo cumpla la restricción no se comprueba.
 - [ ] Propiedades calculadas (`var x: T { … }`) con lógica se ven como campos, no como funciones.
 
 ### Rust

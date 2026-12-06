@@ -388,6 +388,9 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     const isCtor = f.isCtor && !!container;
     const name = isCtor ? 'constructor' : f.name;
     const label = container ? `${container.node.name}.${name}` : name;
+    // extensión con restricción (`extension P where Self: Q`, `impl<T: Q> …`): se anota en la firma
+    const block = f.receiver ? undefined : innermostType(f.ft, f.start);
+    const where = block?.kind === 'members' ? /\bwhere\b[^{]*/.exec(block.header)?.[0].replace(/\s+/g, ' ').trim() : undefined;
     const node = g.add(f.ft, {
       name,
       label,
@@ -395,7 +398,7 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
       start: f.start,
       end: f.end,
       parent: container?.node.id,
-      signature: f.ft.src.slice(f.start, f.bodyStart >= 0 ? f.bodyStart - 1 : f.end).replace(/\s+/g, ' ').trim(),
+      signature: f.ft.src.slice(f.start, f.bodyStart >= 0 ? f.bodyStart - 1 : f.end).replace(/\s+/g, ' ').trim() + (where ? `  · ${where}` : ''),
       exported: D.isPublic(f.header),
       isAsync: /\b(async|suspend)\b/.test(f.header),
     });
