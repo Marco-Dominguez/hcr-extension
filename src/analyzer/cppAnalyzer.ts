@@ -112,6 +112,8 @@ interface TypeDecl {
   /** métodos declarados sin cuerpo: nombre -> declaración */
   declared: Array<{ name: string; pos: number; end: number; pure: boolean; params: string; ret: string }>;
   info?: TypeInfo;
+  /** namespace que lo contiene (`a::b`), '' si ninguno */
+  ns: string;
   /** parámetros de plantilla: nombre -> restricción (`template<Shape T>`) */
   tparams?: Map<string, string | undefined>;
 }
@@ -146,6 +148,7 @@ interface FuncDecl {
   ret: string;
   header: string;
   tparams?: Map<string, string | undefined>;
+  ns: string;
 }
 
 export function analyzeCpp(files: SourceFile[]): CodeGraph {
@@ -155,7 +158,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   const funcs: FuncDecl[] = [];
 
   /** Recorre un ámbito (archivo, namespace o cuerpo de clase) sentencia por sentencia. */
-  const scanScope = (ft: FileText, from: number, to: number, cls?: TypeDecl) => {
+  const scanScope = (ft: FileText, from: number, to: number, cls?: TypeDecl, ns = '') => {
     const m = ft.masked;
     let segStart = from;
     let depth = 0;
@@ -174,7 +177,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
           i = close;
           continue;
         }
-        const after = handleBlock(ft, segStart, i, close, cls);
+        const after = handleBlock(ft, segStart, i, close, cls, ns);
         i = after;
         segStart = after + 1;
       } else if (c === '}') {
@@ -187,13 +190,14 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   };
 
   /** Bloque `{ … }` con su cabecera; devuelve dónde sigue el recorrido. */
-  const handleBlock = (ft: FileText, segStart: number, open: number, close: number, cls?: TypeDecl): number => {
+  const handleBlock = (ft: FileText, segStart: number, open: number, close: number, cls: TypeDecl | undefined, ns: string): number => {
     const m = ft.masked;
     const rawHeader = m.slice(segStart, open);
     const header = rawHeader.replace(/^\s*template\s*<[\s\S]*?>\s*(?=[A-Za-z_~])/, (s) => ' '.repeat(s.length));
     const start = segStart + (header.length - header.trimStart().length);
     if (/^\s*(?:inline\s+)?namespace\b/.test(header) || /^\s*extern\s*"[^"]*"\s*$/.test(header)) {
-      scanScope(ft, open + 1, close, cls);
+      const nsName = /namespace\s+([A-Za-z_][\w:]*)/.exec(header)?.[1];
+      scanScope(ft, open + 1, close, cls, nsName ? (ns ? ns + '::' : '') + nsName : ns);
       return close;
     }
     const tparams = templateParams(rawHeader);
@@ -203,6 +207,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       const spec = tm[3] ? tm[3].replace(/\s+/g, '') : '';
       const td: TypeDecl = {
         name: tm[2] + spec,
+        ns,
         tparams,
         kw: tm[1].replace(/\s+/g, ' '),
         ft,
@@ -214,14 +219,18 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
           : [
               ...(spec ? [tm[2]] : []),
               ...splitTopLevel(tm[4] ?? '')
-                .map((b) => mainTypeName(b.replace(/\b(public|private|protected|virtual)\b/g, ' ')) ?? '')
+                .map((b) => {
+                  const raw = b.replace(/\b(public|private|protected|virtual)\b/g, ' ').trim();
+                  // `: public a::Base` conserva el namespace
+                  return /::/.test(raw) ? raw.replace(/<[\s\S]*$/, '').replace(/\s+/g, '').replace(/^::/, '') : mainTypeName(raw) ?? '';
+                })
                 .filter(Boolean),
             ],
         fields: [],
         declared: [],
       };
       types.push(td);
-      if (!tm[1].startsWith('enum')) scanScope(ft, open + 1, close, td);
+      if (!tm[1].startsWith('enum')) scanScope(ft, open + 1, close, td, ns);
       // `struct X { … } x;` -> lo que sigue hasta ';' es una variable, no un nuevo segmento
       const semi = m.indexOf(';', close);
       return semi >= 0 && !/[{}]/.test(m.slice(close + 1, semi)) ? semi : close;
@@ -232,11 +241,12 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       const chain = fn.chain;
       const name = chain[chain.length - 1];
       let owner = cls?.name;
-      if (chain.length > 1) owner = chain[chain.length - 2];
-      const bare = owner?.replace(/<[\s\S]*$/, '');
+      if (chain.length > 1) owner = chain.slice(0, -1).join('::');
+      const bare = owner?.split('::').pop()!.replace(/<[\s\S]*$/, '');
       const isCtor = !!bare && name === bare;
       const tp = new Map([...(cls?.tparams ?? []), ...(tparams ?? [])]);
       funcs.push({
+        ns,
         tparams: tp.size ? tp : undefined,
         name,
         owner,
@@ -284,6 +294,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   // (`DEFINE_GETTER(width)`) se borra para que no se pegue a la cabecera siguiente
   const macros: MacroDecl[] = [];
   const invocations: Array<{ macro: string; args: string[]; ft: FileText; start: number; end: number }> = [];
+  const fileTexts: FileText[] = [];
   const rawMacros = files.map((f) => functionMacros(f.text.replace(/\r\n?/g, '\n')));
   const macroNames = new Set(rawMacros.flat().map((d) => d.name));
   files.forEach((f, fi) => {
@@ -324,15 +335,20 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     });
     for (const d of rawMacros[fi]) macros.push({ ...d, ft });
     for (const inv of found) invocations.push({ ...inv, ft });
+    fileTexts.push(ft);
     scanScope(ft, 0, ft.masked.length);
   });
 
-  // --- tipos
+  // --- tipos (dos clases con el mismo nombre en namespaces distintos se rotulan `a::Foo` / `b::Foo`)
+  const nsOfName = new Map<string, Set<string>>();
+  const nsOfInfo = new Map<TypeInfo, string>();
+  for (const t of types) nsOfName.set(t.name, (nsOfName.get(t.name) ?? new Set()).add(t.ns));
   for (const t of types) {
     const methods = t.declared.length;
     const isInterface = t.kw === 'class' || t.kw === 'struct' ? methods > 0 && t.fields.length === 0 && t.declared.every((d) => d.pure) : false;
     const node = g.add(t.ft, {
       name: t.name,
+      label: t.ns && nsOfName.get(t.name)!.size > 1 ? `${t.ns}::${t.name}` : t.name,
       kind: t.kw.startsWith('enum') ? 'enum' : isInterface ? 'interface' : t.kw === 'class' ? 'class' : 'struct',
       start: t.start,
       end: t.end,
@@ -343,8 +359,54 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     const info: TypeInfo = { node, bases: [...t.bases], fields: new Map(), methods: new Map() };
     for (const fd of t.fields) info.fields.set(fd.name, cleanType(fd.type));
     t.info = info;
+    nsOfInfo.set(info, t.ns);
     idx.addType(info);
+    // también por su nombre calificado (`a::b::Foo` y `b::Foo`), y el namespace del archivo para desempatar
+    const segs = t.ns ? t.ns.split('::') : [];
+    for (let k = 0; k < segs.length; k++) {
+      const q = `${segs.slice(k).join('::')}::${t.name}`;
+      idx.types.set(q, [...(idx.types.get(q) ?? []), info]);
+    }
+    if (!idx.packages.has(t.ft.file)) idx.packages.set(t.ft.file, t.ns);
   }
+  // `using namespace b;`, `using b::Foo;`, `using Alias = b::Foo;`, `typedef b::Foo Alias;`, `namespace al = a::b;`
+  const nsAliases = new Map<string, string>();
+  for (const ft of fileTexts) {
+    const m = ft.masked;
+    const imports = idx.imports.get(ft.file) ?? new Map<string, string>();
+    for (const u of m.matchAll(/\bnamespace\s+([A-Za-z_]\w*)\s*=\s*:?:?\s*([A-Za-z_][\w:]*)\s*;/g)) nsAliases.set(u[1], u[2]);
+    for (const u of m.matchAll(/\busing\s+namespace\s+:?:?\s*([A-Za-z_][\w:]*)\s*;/g)) {
+      const ns = nsAliases.get(u[1]) ?? u[1];
+      for (const t of types) if (t.ns === ns || t.ns.endsWith(`::${ns}`)) imports.set(t.name, t.ns);
+    }
+    for (const u of m.matchAll(/\busing\s+(?!namespace\b)(?:typename\s+)?:?:?\s*([A-Za-z_][\w:]*)::([A-Za-z_]\w*)\s*;/g)) {
+      const t = types.find((x) => x.name === u[2] && (x.ns === u[1] || x.ns.endsWith(`::${u[1]}`)));
+      if (t) imports.set(t.name, t.ns);
+    }
+    for (const u of m.matchAll(/\busing\s+([A-Za-z_]\w*)\s*=\s*(?:typename\s+)?:?:?\s*([A-Za-z_][\w:]*)/g)) if (idx.types.has(u[2])) idx.aliases.set(u[1], u[2]);
+    for (const u of m.matchAll(/\btypedef\s+(?:struct\s+|class\s+)?:?:?\s*([A-Za-z_][\w:]*)\s*[*&]?\s*([A-Za-z_]\w*)\s*;/g)) if (idx.types.has(u[1]) && u[1] !== u[2]) idx.aliases.set(u[2], u[1]);
+    if (imports.size) idx.imports.set(ft.file, imports);
+  }
+  /** El primer nombre calificado conocido de un texto de tipo (`a::Foo`, `al::Foo` con alias de namespace). */
+  const qualifiedType = (text: string): string | undefined => {
+    for (const q of text.matchAll(/(?:[A-Za-z_]\w*\s*::\s*)+[A-Za-z_]\w*/g)) {
+      const segs = q[0].replace(/\s+/g, '').split('::');
+      if (nsAliases.has(segs[0])) segs.splice(0, 1, ...nsAliases.get(segs[0])!.split('::'));
+      for (let k = 0; k < segs.length - 1; k++) {
+        const name = segs.slice(k).join('::');
+        if (idx.types.has(name)) return name;
+      }
+    }
+    return undefined;
+  };
+  /** Nombre sin calificar de un tipo repetido en varios namespaces -> el que ve ese archivo, calificado. */
+  const qualify = (name: string | undefined, file: string): string | undefined => {
+    const list = name ? idx.types.get(name) : undefined;
+    if (!name || !list || list.length < 2) return name;
+    const ti = idx.type(name, file)!;
+    const ns = nsOfInfo.get(ti);
+    return ns ? `${ns}::${ti.node.name}` : name;
+  };
 
   // --- funciones definidas
   const pending: Array<{ node: CodeNode; f: FuncDecl; type?: TypeInfo }> = [];
@@ -353,11 +415,11 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   /** método/función -> tipo del proyecto que devuelve */
   const retOf = new Map<string, string>();
   for (const f of funcs) {
-    const type = f.owner ? idx.type(f.owner, f.ft.file) : undefined;
+    const type = f.owner ? (f.ns && idx.types.get(`${f.ns}::${f.owner}`)?.[0]) || idx.type(f.owner, f.ft.file) : undefined;
     const name = f.isCtor && type ? 'constructor' : f.name;
     const node = g.add(f.ft, {
       name,
-      label: type ? `${type.node.name}::${name}` : f.name,
+      label: type ? `${type.node.label}::${name}` : f.name,
       kind: f.isCtor && type ? 'constructor' : type ? 'method' : 'function',
       start: f.start,
       end: f.end,
@@ -367,7 +429,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     });
     idx.nodes.set(node.id, node);
     if (type) {
-      defined.add(`${type.node.name}::${name}`);
+      defined.add(`${type.node.id}::${name}`);
       if (f.isCtor) {
         type.ctor = type.ctor ?? node.id;
         ctorsOf.set(type.node.id, [...(ctorsOf.get(type.node.id) ?? []), node.id]);
@@ -437,11 +499,11 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   for (const t of types) {
     const info = t.info!;
     for (const d of t.declared) {
-      if (defined.has(`${t.name}::${d.name}`)) continue;
-      defined.add(`${t.name}::${d.name}`);
+      if (defined.has(`${info.node.id}::${d.name}`)) continue;
+      defined.add(`${info.node.id}::${d.name}`);
       const node = g.add(t.ft, {
         name: d.name,
-        label: `${t.name}::${d.name}`,
+        label: `${info.node.label}::${d.name}`,
         kind: 'method',
         start: d.pos,
         end: d.end + 1,
@@ -457,13 +519,18 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
   }
 
   idx.finalize();
+  for (const t of types)
+    for (const fd of t.fields) {
+      const q = qualifiedType(fd.type) ?? qualify(t.info!.fields.get(fd.name), t.ft.file);
+      if (q && idx.types.has(q)) t.info!.fields.set(fd.name, q);
+    }
   for (const pr of pendingRet) {
     const t = mainTypeName(cleanType(pr.ret), idx);
     if (t && idx.type(t)) retOf.set(pr.id, t);
   }
   for (const t of types)
     for (const b of t.bases) {
-      const bt = idx.type(b);
+      const bt = idx.type(qualifiedType(b) ?? b, t.ft.file);
       if (bt) g.edge(t.info!.node.id, bt.node.id, bt.node.kind === 'interface' ? 'implements' : 'extends', t.info!.node.line);
     }
   for (const mt of mentions) addTypeMentions(idx, g.edges, mt.owner, mt.text, mt.file, mt.line, mt.kind ?? 'uses');
@@ -556,7 +623,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     for (const p of splitTopLevel(f.params)) {
       const pm = /([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:=[\s\S]*)?$/.exec(p.trim());
       if (!pm) continue;
-      const tt = mainTypeName(cleanType(p.trim().slice(0, pm.index)), idx);
+      const tt = qualifiedType(p.trim().slice(0, pm.index)) ?? qualify(mainTypeName(cleanType(p.trim().slice(0, pm.index)), idx), f.ft.file);
       if (tt && idx.type(tt)) locals.set(pm[1], tt);
     }
     addTypeMentions(idx, g.edges, node.id, cleanType(f.params + ' ' + f.ret), f.ft.file, node.line);
@@ -572,7 +639,7 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     while ((lm = declRe.exec(raw))) {
       const tn = lm[1].replace(/\s+/g, '');
       if (/^(return|delete|new|throw|case|goto|else|auto|using|namespace)$/.test(tn)) continue;
-      const t = mainTypeName(cleanType(tn.replace(/::/g, ' ')), idx);
+      const t = qualifiedType(tn) ?? qualify(mainTypeName(cleanType(tn.replace(/::/g, ' ')), idx), f.ft.file);
       if (!t || !idx.type(t)) continue;
       locals.set(lm[2], t);
       declNames.add(f.bodyStart + raw.lastIndexOf(lm[2], lm.index + lm[0].length));

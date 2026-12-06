@@ -140,6 +140,7 @@ export class SymbolIndex {
       for (const t of list)
         for (const b of t.bases) {
           const arr = this.implementors.get(b) ?? [];
+          if (arr.includes(t.node.name)) continue;
           arr.push(t.node.name);
           this.implementors.set(b, arr);
         }
@@ -190,7 +191,8 @@ export class SymbolIndex {
   methodsNamed(name: string): string[] {
     const out: string[] = [];
     for (const list of this.types.values()) for (const t of list) out.push(...(t.methods.get(name) ?? []));
-    return out;
+    // un tipo puede estar registrado con varios nombres (C++: `Foo` y `ns::Foo`)
+    return [...new Set(out)];
   }
 }
 
