@@ -148,7 +148,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### Kotlin
 - [x] Constructor primario implícito: `class A(val x: T)` tiene su bloque «A.constructor» y `A(...)` es una llamada (no en `data class`, que siguen siendo datos).
 - [x] Lambdas con `it` o parámetro con nombre: `items.sumOf { it.lineTotal() }` / `forEach { line -> … }` usan el tipo del elemento de la colección declarada (`List<OrderLine>`); `x.let { it… }` / `also` usan el tipo de `x`.
-- [ ] Funciones de extensión con el mismo nombre en varios tipos receptor; DSLs con receptor implícito (`apply {}`, `with(x) {}`).
+- [x] Funciones de extensión con el mismo nombre en varios tipos receptor (cada una se resuelve por el tipo del receptor) y DSLs con receptor implícito: dentro de `x.apply {}` / `x.run {}` / `with(x) {}` las llamadas sin receptor van al tipo de `x`. Los DSL con receptores de tipo función propios (`fun html(block: Html.() -> Unit)`) no se siguen.
 - [x] Interfaz → implementación: `inventory.reserve()` apunta a `Inventory.reserve` y a cada clase que la implementa.
 
 ### Swift
