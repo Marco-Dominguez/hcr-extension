@@ -9,5 +9,6 @@ import * as javaRefs from './java-referencias-a-metodos';
 import * as javaPkgs from './java-paquetes';
 import * as goPkgs from './go-paquetes';
 import * as goGen from './go-genericos';
+import * as phpTpl from './php-plantillas';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl];

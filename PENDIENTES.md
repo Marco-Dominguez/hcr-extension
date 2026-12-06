@@ -110,7 +110,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Aprovechar stubs de Intelephense o de `laravel-ide-helper` para la «magia» de Laravel (Eloquent, facades).
 - [x] Traits: incluir sus métodos en las clases que los usan (`use MiTrait;`).
 - [x] Resolver `use` con alias (`use App\Foo as Bar;`).
-- [ ] Código mezclado con HTML (plantillas `.php` y `.phtml`).
+- [x] Código mezclado con HTML (plantillas `.php` y `.phtml`): el HTML se ignora y lo que hay en `<?php ?>` / `<?= ?>` va al bloque «▶ archivo».
 
 ### Dart / Flutter
 - [ ] Probar con proyectos reales de Flutter.
