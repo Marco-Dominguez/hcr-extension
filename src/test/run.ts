@@ -376,5 +376,17 @@ console.log('\n=== PHP: use con alias ===');
   expectEdge(g, 'Service.store', 'Repository.save', 'call');
 }
 
+console.log('\n=== PHP: traits ===');
+{
+  const g = analyze([
+    {
+      path: 'T.php',
+      text: '<?php\ntrait Loggable {\n  public function log($m) { }\n}\nclass Audit {\n  public function log($m) { }\n}\nclass Order {\n  use Loggable;\n  public function pay() { $this->log("paid"); }\n}\n',
+    },
+  ]);
+  expectEdge(g, 'Order', 'Loggable', 'extends');
+  expectEdge(g, 'Order.pay', 'Loggable.log', 'call');
+}
+
 console.log(failed ? `\n${failed} verificaciones fallaron` : '\nTodas las verificaciones pasaron');
 process.exit(failed ? 1 : 0);

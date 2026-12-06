@@ -97,7 +97,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### PHP
 - [ ] Aprovechar stubs de Intelephense o de `laravel-ide-helper` para la «magia» de Laravel (Eloquent, facades).
-- [ ] Traits: incluir sus métodos en las clases que los usan (`use MiTrait;`).
+- [x] Traits: incluir sus métodos en las clases que los usan (`use MiTrait;`).
 - [x] Resolver `use` con alias (`use App\Foo as Bar;`).
 - [ ] Código mezclado con HTML (plantillas `.php` y `.phtml`).
 

@@ -46,6 +46,8 @@ export interface BraceDialect {
   moduleNode: boolean;
   /** Alias de tipos declarados en los archivos (alias -> nombre real). */
   aliases?: (files: SourceFile[]) => Map<string, string>;
+  /** Bases que se declaran dentro del cuerpo del tipo (`use MiTrait;` en PHP). Recibe el cuerpo enmascarado. */
+  bodyBases?: (body: string) => string[];
   /** Palabras que se refieren a la instancia actual (`this`, `self`…). */
   selfWords: string[];
   /** ¿La cabecera declara algo público/exportado? */
@@ -315,6 +317,11 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
         }
       }
     }
+    if (D.bodyBases && open !== undefined && close !== undefined)
+      for (const b of D.bodyBases(fc.masked.slice(open + 1, close))) {
+        info.bases.push(b);
+        mentions.push({ owner: id, text: b, file: fc.file, line, kind: 'extends' });
+      }
     idx.addType(info);
     if (open !== undefined && close !== undefined) parseScope(fc, open + 1, close, info);
   }

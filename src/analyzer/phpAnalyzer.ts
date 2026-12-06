@@ -69,6 +69,18 @@ export const PHP: BraceDialect = {
     }
     return out;
   },
+  // traits: `use A, B;` en el nivel superior del cuerpo de la clase
+  bodyBases: (body) => {
+    let top = body;
+    for (let prev = ''; prev !== top; ) {
+      prev = top;
+      top = top.replace(/\{[^{}]*\}/g, ' ');
+    }
+    const out: string[] = [];
+    for (const m of top.matchAll(/(?:^|[;}])\s*use\s+([A-Za-z_][\w\s,]*?)\s*[;{]/g))
+      for (const n of m[1].split(',')) if (n.trim()) out.push(n.trim());
+    return out;
+  },
 };
 
 export function analyzePhp(files: SourceFile[]): CodeGraph {
