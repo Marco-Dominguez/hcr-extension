@@ -11,7 +11,7 @@
  */
 import { BraceDialect, KEYWORD_TYPE_RE, analyzeBraces, maskCStyle } from './braceParser';
 import { blank, splitTopLevel } from './heuristic';
-import { CodeGraph, SourceFile } from './model';
+import { CodeGraph, SourceFile, CodeNode } from './model';
 
 export function maskPhp(src: string): string {
   // fuera de <?php ?> es HTML
@@ -84,5 +84,52 @@ export const PHP: BraceDialect = {
 };
 
 export function analyzePhp(files: SourceFile[]): CodeGraph {
-  return analyzeBraces(files, PHP);
+  return laravelMagic(analyzeBraces(files, PHP));
+}
+
+/**
+ * «Magia» de Laravel/Eloquent que no está escrita como llamada:
+ * - scopes locales: `User::active()` / `->active()` -> `scopeActive`
+ * - accessors y mutators: `$u->full_name` -> `getFullNameAttribute` o `fullName(): Attribute`;
+ *   `$u->full_name = …` -> `setFullNameAttribute`
+ * (Con Intelephense, el modo exacto resuelve el resto: facades, relaciones, query builder.)
+ */
+function laravelMagic(g: CodeGraph): CodeGraph {
+  const methods = g.nodes.filter((n) => n.kind === 'method');
+  if (!methods.some((n) => /^(scope[A-Z]|get\w+Attribute$|set\w+Attribute$)/.test(n.name) || /\bAttribute\b/.test(n.signature)))
+    return g;
+  const byName = new Map<string, CodeNode[]>();
+  for (const n of methods) byName.set(n.name, [...(byName.get(n.name) ?? []), n]);
+  const ownerOf = (n: CodeNode) => (n.label.includes('.') ? n.label.slice(0, n.label.lastIndexOf('.')) : '');
+  const studly = (x: string) => x.replace(/(?:^|_)([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
+  const camel = (x: string) => studly(x).replace(/^./, (c) => c.toLowerCase());
+  const edges = [...g.edges];
+  const has = new Set(edges.map((e) => `${e.from}|${e.to}|${e.kind}`));
+  const add = (from: CodeNode, targets: CodeNode[] | undefined, line: number, cls?: string) => {
+    if (!targets?.length) return;
+    const pick = cls ? targets.filter((t) => ownerOf(t) === cls) : [];
+    for (const t of pick.length ? pick : targets) {
+      const k = `${from.id}|${t.id}|call`;
+      if (t.id === from.id || has.has(k)) continue;
+      has.add(k);
+      edges.push({ from: from.id, to: t.id, kind: 'call', count: 1, line });
+    }
+  };
+  for (const n of g.nodes) {
+    if (n.kind !== 'method' && n.kind !== 'function') continue;
+    n.code.split('\n').forEach((text, i) => {
+      const line = n.line + i;
+      const code = text.replace(/(?:\/\/|#).*$/, '').replace(/'[^']*'|"[^"]*"/g, '""');
+      for (const m of code.matchAll(/(?:(\w+)\s*::|->)\s*([a-z]\w*)\s*\(/g))
+        if (!byName.has(m[2])) add(n, byName.get(`scope${studly(m[2])}`), line, m[1]);
+      for (const m of code.matchAll(/->\s*([a-z][a-z0-9_]*)\b(?!\s*\()(\s*=(?![=>]))?/g)) {
+        if (m[2]) add(n, byName.get(`set${studly(m[1])}Attribute`), line);
+        else {
+          add(n, byName.get(`get${studly(m[1])}Attribute`), line);
+          if (m[1].includes('_')) add(n, byName.get(camel(m[1]))?.filter((t) => /\bAttribute\b/.test(t.signature)), line);
+        }
+      }
+    });
+  }
+  return { ...g, edges };
 }

@@ -12,5 +12,6 @@ import * as goGen from './go-genericos';
 import * as phpTpl from './php-plantillas';
 import * as flutter from './dart-flutter';
 import * as dartGet from './dart-getters';
+import * as laravel from './php-laravel';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel];

@@ -107,7 +107,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Genéricos: métodos de tipos con parámetros de tipo (`Stack[T]`) e instanciaciones (`Map[int, string](…)`, `&Stack[int]{}`).
 
 ### PHP
-- [ ] Aprovechar stubs de Intelephense o de `laravel-ide-helper` para la «magia» de Laravel (Eloquent, facades).
+- [x] «Magia» de Laravel en modo aproximado: scopes locales (`User::active()` -> `scopeActive`) y accessors/mutators (`$u->full_name` -> `getFullNameAttribute`). Facades, relaciones y el query builder quedan para el modo exacto (Intelephense, que ya lee los stubs de `laravel-ide-helper`).
 - [x] Traits: incluir sus métodos en las clases que los usan (`use MiTrait;`).
 - [x] Resolver `use` con alias (`use App\Foo as Bar;`).
 - [x] Código mezclado con HTML (plantillas `.php` y `.phtml`): el HTML se ignora y lo que hay en `<?php ?>` / `<?= ?>` va al bloque «▶ archivo».
