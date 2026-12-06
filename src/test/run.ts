@@ -296,5 +296,49 @@ for (const lang of langs) {
   }
 }
 
+// --- casos puntuales (fragmentos en línea) ---------------------------------------------------
+/** Arista desde `from` hacia el nodo con esa etiqueta cuya firma contiene `sig`. */
+function expectEdgeSig(g: ReturnType<typeof analyze>, from: string, to: string, sig: string) {
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const found = g.edges.some((e) => e.kind === 'call' && byId.get(e.from)?.label === from && byId.get(e.to)?.label === to && byId.get(e.to)!.signature.includes(sig));
+  console.log(`${found ? '  ✔' : '  ✘'} ${from} -call-> ${to} [${sig}]`);
+  if (!found) failed++;
+}
+function expectNoEdgeSig(g: ReturnType<typeof analyze>, from: string, to: string, sig: string) {
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const found = g.edges.some((e) => e.kind === 'call' && byId.get(e.from)?.label === from && byId.get(e.to)?.label === to && byId.get(e.to)!.signature.includes(sig));
+  console.log(`${found ? '  ✘' : '  ✔'} sin ${from} -call-> ${to} [${sig}]`);
+  if (found) failed++;
+}
+
+console.log('\n=== sobrecargas (Java y C#) ===');
+{
+  const java = analyze([
+    {
+      path: 'Over.java',
+      text: `class Printer {
+  void show(String a) { }
+  void show(String a, int times) { }
+  void run() { show("x", 2); }
+  void once() { this.show("y"); }
+}`,
+    },
+  ]);
+  expectEdgeSig(java, 'Printer.run', 'Printer.show', 'int times');
+  expectNoEdgeSig(java, 'Printer.run', 'Printer.show', 'show(String a)');
+  expectEdgeSig(java, 'Printer.once', 'Printer.show', 'show(String a)');
+  const cs = analyze([
+    {
+      path: 'Over.cs',
+      text: `class Printer {
+  public void Print(string a) { }
+  public void Print(string a, int times) { }
+  public void Run() { Print("x", 2); }
+}`,
+    },
+  ]);
+  expectEdgeSig(cs, 'Printer.Run', 'Printer.Print', 'int times');
+}
+
 console.log(failed ? `\n${failed} verificaciones fallaron` : '\nTodas las verificaciones pasaron');
 process.exit(failed ? 1 : 0);

@@ -183,6 +183,8 @@ export interface CallSite {
   pos: number;
   /** el receptor es una expresión no analizable (p. ej. foo().bar()) */
   opaqueReceiver?: boolean;
+  /** número de argumentos (para elegir entre sobrecargas) */
+  args?: number;
 }
 
 export interface CallContext {
@@ -228,9 +230,47 @@ export function findCalls(body: string, offset: number, opts: { newKeyword: bool
       else opaque = true;
     }
     // Declaración local tipo "Foo bar(" no ocurre en cuerpos, pero sí "def"/"function": filtrado arriba
-    out.push({ chain, name, isNew: !!m[1], pos: offset + m.index + (m[1]?.length ?? 0), opaqueReceiver: opaque });
+    out.push({ chain, name, isNew: !!m[1], pos: offset + m.index + (m[1]?.length ?? 0), opaqueReceiver: opaque, args: countArgs(body, m.index + m[0].length - 1) });
   }
   return out;
+}
+
+/** Argumentos de la llamada cuyo '(' está en `open` (comas a nivel superior). */
+function countArgs(body: string, open: number): number | undefined {
+  let depth = 0;
+  let commas = 0;
+  let any = false;
+  for (let i = open; i < body.length; i++) {
+    const c = body[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') {
+      depth--;
+      if (depth === 0) return any ? commas + 1 : 0;
+    } else if (depth === 1) {
+      if (c === ',') commas++;
+      else if (!/\s/.test(c)) any = true;
+    }
+  }
+  return undefined;
+}
+
+/** Parámetros declarados en la firma de un nodo (sin `self`/`this`); undefined si es variádica o no se sabe. */
+function paramCount(node: CodeNode | undefined): number | undefined {
+  if (!node) return undefined;
+  const sig = node.signature;
+  const open = sig.indexOf('(');
+  if (open < 0) return undefined;
+  const inner = sig.slice(open + 1, matchClose(sig, open));
+  if (/\.\.\.|\bparams\b|\*args/.test(inner)) return undefined;
+  const parts = splitTopLevel(inner).filter((p) => p.trim() && !/^\s*&?\s*(mut\s+)?(self|this|cls)\b\s*(:|$)/.test(p));
+  return parts.length;
+}
+
+/** Entre varias sobrecargas, las que aceptan ese número de argumentos (si ninguna encaja, todas). */
+function byArgs(idx: SymbolIndex, ids: string[], args: number | undefined): string[] {
+  if (ids.length < 2 || args === undefined) return ids;
+  const fit = ids.filter((id) => paramCount(idx.nodes.get(id)) === args);
+  return fit.length ? fit : ids;
 }
 
 const COMMON_NAMES = new Set([
@@ -259,10 +299,10 @@ export function resolveCall(idx: SymbolIndex, ctx: CallContext, c: CallSite): { 
     // llamada sin receptor: método del propio tipo, luego función libre
     if (ctx.typeName) {
       const m = idx.findMethod(ctx.typeName, c.name);
-      if (m.length) return res(m.slice(0, 1));
+      if (m.length) return res(byArgs(idx, m, c.args).slice(0, 1));
     }
     const f = idx.functions.get(c.name);
-    if (f?.length) return res([pickSameFile(idx, f, ctx.file)]);
+    if (f?.length) return res([pickSameFile(idx, byArgs(idx, f, c.args), ctx.file)]);
     return [];
   }
 
@@ -277,7 +317,7 @@ export function resolveCall(idx: SymbolIndex, ctx: CallContext, c: CallSite): { 
         continue;
       }
       const m = idx.findMethod(b, c.name);
-      if (m.length) return res(m.slice(0, 1));
+      if (m.length) return res(byArgs(idx, m, c.args).slice(0, 1));
     }
     return [];
   }
@@ -297,7 +337,10 @@ export function resolveCall(idx: SymbolIndex, ctx: CallContext, c: CallSite): { 
 
   if (receiverType) {
     const m = idx.findMethod(receiverType, c.name);
-    if (m.length) return res(m.length > 4 ? m.slice(0, 4) : m);
+    if (m.length) {
+      const fit = byArgs(idx, m, c.args);
+      return res(fit.length > 4 ? fit.slice(0, 4) : fit);
+    }
     return [];
   }
   // receptor desconocido: solo si el nombre es único y poco común

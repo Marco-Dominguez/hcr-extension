@@ -76,7 +76,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ## 2. Mejoras por lenguaje (modo heurístico)
 
 ### Java
-- [ ] Distinguir sobrecargas por número de argumentos y, si se puede, por tipo.
+- [x] Distinguir sobrecargas por número de argumentos (por tipo: pendiente, requiere inferir el tipo de cada argumento).
 - [ ] Clases anónimas y lambdas asignadas a interfaces funcionales.
 - [ ] Resolver imports entre paquetes cuando hay clases con el mismo nombre.
 
@@ -99,7 +99,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Getters/setters con cuerpo de bloque y `setState`.
 
 ### C# / Python
-- [ ] Sobrecargas en C#.
+- [x] Sobrecargas en C# (por número de argumentos).
 - [ ] Decoradores y `@property` en Python.
 
 ### Bash
