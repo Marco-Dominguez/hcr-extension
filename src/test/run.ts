@@ -364,5 +364,17 @@ func run() {
   }
 }
 
+console.log('\n=== PHP: use con alias ===');
+{
+  const g = analyze([
+    { path: 'Repo.php', text: '<?php\nnamespace App\\Data;\nclass Repository {\n  public function save($x) { }\n}\nclass Cache {\n  public function save($x) { }\n}\n' },
+    {
+      path: 'Svc.php',
+      text: '<?php\nuse App\\Data\\Repository as Repo;\nclass Service {\n  public function __construct(private Repo $repo) { }\n  public function store($x) { $this->repo->save($x); }\n}\n',
+    },
+  ]);
+  expectEdge(g, 'Service.store', 'Repository.save', 'call');
+}
+
 console.log(failed ? `\n${failed} verificaciones fallaron` : '\nTodas las verificaciones pasaron');
 process.exit(failed ? 1 : 0);

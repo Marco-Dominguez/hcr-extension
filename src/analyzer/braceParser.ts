@@ -44,6 +44,8 @@ export interface BraceDialect {
   topLevelFunctions: boolean;
   /** Crea un bloque «▶ archivo» con el código suelto de nivel superior. */
   moduleNode: boolean;
+  /** Alias de tipos declarados en los archivos (alias -> nombre real). */
+  aliases?: (files: SourceFile[]) => Map<string, string>;
   /** Palabras que se refieren a la instancia actual (`this`, `self`…). */
   selfWords: string[];
   /** ¿La cabecera declara algo público/exportado? */
@@ -158,6 +160,7 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
   const edges = new EdgeSet();
   const warnings: string[] = [];
   const idx = new SymbolIndex();
+  if (D.aliases) idx.aliases = D.aliases(files);
   const pending: PendingMember[] = [];
   /** menciones de tipos a resolver al final (cuando ya se conocen todos los tipos) */
   const mentions: Array<{ owner: string; text: string; file: string; line: number; kind: 'uses' | 'extends' | 'implements' }> = [];

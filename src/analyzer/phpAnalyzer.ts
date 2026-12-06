@@ -51,6 +51,13 @@ export const PHP: BraceDialect = {
   selfWords: ['this', 'self', 'static'],
   // en PHP los miembros son públicos salvo que digan lo contrario
   isPublic: (h) => !/\b(private|protected)\b/.test(h),
+  // use App\Models\Order as OrderModel;  /  use App\{Foo as F, Bar};
+  aliases: (files) => {
+    const out = new Map<string, string>();
+    for (const f of files)
+      for (const m of f.text.matchAll(/(?:^|[\s,{])\\?(?:[A-Za-z_]\w*\\)*([A-Za-z_]\w*)\s+as\s+([A-Za-z_]\w*)\s*[;,}]/g)) out.set(m[2], m[1]);
+    return out;
+  },
   isTopLevelFunction: (before) => /\bfunction\b/.test(before),
   ctorKind: (name) => (name === '__construct' ? 'main' : undefined),
   returnTypeAfterParams: (after) => /^\s*:\s*([?\w|\s]+?)\s*$/.exec(after)?.[1] ?? '',

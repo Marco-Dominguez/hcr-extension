@@ -103,9 +103,11 @@ export class SymbolIndex {
     list.push(info);
     this.types.set(info.node.name, list);
   }
+  /** Alias de tipos (`use App\\Foo as Bar;` en PHP): alias -> nombre real. */
+  aliases = new Map<string, string>();
   type(name: string | undefined, preferFile?: string): TypeInfo | undefined {
     if (!name) return undefined;
-    const list = this.types.get(name);
+    const list = this.types.get(name) ?? this.types.get(this.aliases.get(name) ?? '');
     if (!list) return undefined;
     return list.find((t) => t.node.file === preferFile) ?? list[0];
   }
@@ -380,7 +382,7 @@ export function mainTypeName(typeText: string, idx?: SymbolIndex): string | unde
   if (!ids.length) return undefined;
   if (idx) {
     // Preferir el primer tipo conocido (para Optional[Inventory], Task<Order>...)
-    const known = ids.find((x) => idx.types.has(x));
+    const known = ids.map((x) => (idx.types.has(x) ? x : idx.aliases.get(x))).find((x) => x && idx.types.has(x));
     if (known && !['List', 'IEnumerable', 'IList', 'ICollection', 'Dictionary', 'list', 'dict', 'set', 'Set', 'Map', 'Array', 'ArrayList', 'LinkedList', 'HashMap', 'HashSet', 'Collection', 'Iterable', 'Stream', 'array', 'map'].includes(ids[0])) return known;
   }
   return ids[0];
