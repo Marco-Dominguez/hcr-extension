@@ -18,5 +18,6 @@ import * as bashInd from './bash-indirectas';
 import * as bashSrc from './bash-source';
 import * as bashAlias from './bash-alias';
 import * as bashCmds from './bash-comandos';
+import * as psArgs from './ps-argumentos';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs];

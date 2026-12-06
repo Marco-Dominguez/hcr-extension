@@ -132,7 +132,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Llamadas dinámicas: `& $scriptBlock`, `Invoke-Expression`, `Invoke-Command` no se resuelven.
 - [ ] Módulos (`Import-Module`, `.psm1` con `Export-ModuleMember`): las funciones se buscan por nombre en todos los archivos.
 - [ ] Variables sin tipo explícito: `$x.Metodo()` solo se resuelve si `$x` viene de `[Tipo]::new()`, `New-Object` o un parámetro `[Tipo]$x`.
-- [ ] Un nombre de función usado como argumento (`Write-Host Get-Order`) puede contarse como llamada.
+- [x] Un nombre de función usado como argumento (`Write-Host Get-Order`, `Get-Help Save-Order`) no cuenta como llamada: solo la posición de comando (inicio, `|`, `(`, `=`, `{`…). Cubierto con un caso de prueba.
 
 ### GraphQL
 - [ ] Las directivas (`@auth`, `@deprecated`) y los escalares personalizados no se dibujan.
