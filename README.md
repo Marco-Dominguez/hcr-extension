@@ -4,7 +4,8 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala** y **C / C++**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); páginas **HTML** (`.html`); plantillas **Razor / Blazor**, **Blade**, **Jinja / Django** y **Twig**; scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
+Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala**, **C / C++**,
+**Objective-C**, **Lua**, **Groovy**, **R**, **VB.NET**, **F#**, **Haskell**, **Erlang**, **Perl**, **Zig**, **Julia** y **Solidity**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); páginas **HTML** (`.html`); plantillas **Razor / Blazor**, **Blade**, **Jinja / Django** y **Twig**; scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
 La lista completa de extensiones está en `src/languages.json` (en el repositorio).
 
 ## Uso
@@ -90,6 +91,28 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
 - **SQL**: tablas y vistas en el carril de datos (con flechas por `REFERENCES` y por las tablas que lee cada vista); procedimientos, funciones
   y triggers en el de flujo, con `EXEC`/`CALL`/`PERFORM` y `funcion(...)` como llamadas y `FROM`/`JOIN`/`INTO`/`UPDATE`/`DELETE` como uso de tablas.
   Entiende T-SQL (`GO`, `[dbo].[x]`), PL/pgSQL (`$$ … $$`) y MySQL de forma aproximada.
+- **Objective-C**, **Lua**, **Groovy**, **R**, **VB.NET**, **F#**, **Haskell**, **Erlang**, **Perl**, **Zig**, **Julia** y **Solidity** comparten un
+  motor sencillo (`simpleEngine.ts`): cada lenguaje dice qué tipos y funciones declara y dónde terminan, y cómo se escriben sus llamadas.
+  - **Objective-C** (`.m`, `.mm`, y los `.h` con `@interface`): el `@interface` del .h y el `@implementation` del .m (y las categorías) son un
+    solo bloque; métodos por selector (`reserve:quantity:`), mensajes `[obj sel:x]`, `[[Tipo alloc] initCon:…]`, `[super …]`, propiedades e ivars.
+  - **Lua**: tablas usadas como clases (`function Cuenta:depositar()`, `Cuenta.new()`, `M = { f = function() … end }`), herencia con
+    `setmetatable(Hija, { __index = Base })` o `Base:extend()`, y `obj:metodo()`.
+  - **Groovy** (`.groovy`, `.gvy`, `.gradle`): clases, interfaces, traits y enums, métodos `def` o tipados, constructores y el código suelto del script.
+  - **R**: funciones `f <- function()`, clases **R6** (`X$new()` va a `initialize`, `self$m()`), **S4** (`setClass`, `setGeneric`, `setMethod`)
+    y **S3** (`UseMethod("f")` enlaza con `f.clase`); también cuentan las funciones pasadas por nombre (`sapply(x, f)`).
+  - **VB.NET**: `Class` / `Module` / `Interface` / `Structure` con su `End`, `Inherits` / `Implements`, `Sub`, `Function`, `Property`, `Sub New`,
+    `Me.` y `MyBase.`; no distingue mayúsculas. Lo de un `Module` se puede llamar sin calificar.
+  - **F#**: módulos, records, uniones, interfaces (`abstract member`), clases con constructor primario, `member this.X`, `interface X with`;
+    los cuerpos se delimitan por sangría y las llamadas sin paréntesis (`calcular pedido`, `|> List.sumBy subtotal`) también cuentan.
+  - **Haskell**: `data` / `newtype` (records), clases de tipos como interfaces e instancias que añaden sus métodos al tipo; cada función reúne su
+    firma y todas sus cláusulas, y una llamada a un método de clase va a todas sus instancias.
+  - **Erlang**: cada `-module` es un contenedor; funciones con todas sus cláusulas, `-record` (y `#r{}` lo usa), `-callback` / `-behaviour`,
+    `mod:f()`, `Mod:f()` y `fun f/1`.
+  - **Perl**: paquetes como clases (`package X;` o `package X { }`), `use parent` / `@ISA`, `Clase->new`, `$self->m()`, `$self->{campo}->m()`, `SUPER::`.
+  - **Zig**: `const X = struct { … }` con campos y funciones, `Self`, `X.init()` y bloques `test "…"`.
+  - **Julia**: `struct`, `abstract type` (como interfaz), `module`, funciones de bloque y de una línea; por el despacho múltiple cada método se
+    muestra como `f(::Tipo)` y una llamada a `f` va a todos.
+  - **Solidity**: contratos, interfaces, librerías, structs, `is A, B`, `constructor`, modificadores (una función que usa `onlyOwner` lo llama) y `new`.
 - Todos ellos, igual que el de **Python**, son heurísticos (sin compilar): detectan tipos, miembros y llamadas, y resuelven receptores
   usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
   o con sobrecargas ambiguas.

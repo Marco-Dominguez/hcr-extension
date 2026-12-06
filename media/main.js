@@ -206,7 +206,27 @@
     cpp:
       'alignas alignof auto bool break case catch char class const constexpr const_cast continue decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept nullptr operator override final private protected public register reinterpret_cast return short signed sizeof static static_assert static_cast struct switch template this throw true try typedef typeid typename union unsigned using virtual void volatile while size_t std string vector',
   };
+  Object.assign(KW, {
+    lua: 'and break do else elseif end false for function goto if in local nil not or repeat return then true until while self',
+    objc:
+      'auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while self super nil YES NO id instancetype BOOL NSInteger NSUInteger SEL Class @interface @implementation @protocol @end @property @synthesize @selector @class @autoreleasepool @try @catch @finally @throw nonatomic atomic strong weak copy assign readonly readwrite',
+    groovy:
+      'abstract as assert boolean break byte case catch char class const continue def default do double else enum extends false final finally float for if implements import in instanceof int interface long native new null package private protected public return short static super switch synchronized this throw throws trait true try var void while String',
+    r: 'if else repeat while function for in next break TRUE FALSE NULL Inf NaN NA return library require self private super',
+    vb: 'addhandler addressof alias and andalso as boolean byref byte byval call case catch cbool char class const continue date decimal declare default delegate dim do double each else elseif end enum erase error event exit false finally for friend function get global gosub goto handles if implements imports in inherits integer interface is isnot let lib like long loop me mod module mustinherit mustoverride mybase myclass namespace narrowing new next not nothing notinheritable notoverridable object of on operator option optional or orelse overloads overridable overrides paramarray partial private property protected public raiseevent readonly redim removehandler resume return select set shadows shared short single static step stop string structure sub synclock then throw to true try trycast typeof using when while widening with withevents writeonly xor',
+    fsharp:
+      'abstract and as assert base begin class default delegate do done downcast downto elif else end exception extern false finally for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not null of open or override private public rec return static struct then to true try type upcast use val void when while with yield int string float decimal bool unit list option',
+    haskell: 'case class data default deriving do else foreign if import in infix infixl infixr instance let module newtype of then type where qualified as hiding forall Int Integer Double Float String Bool Maybe Either IO True False Just Nothing Left Right',
+    erlang: 'after and andalso band begin bnot bor bsl bsr bxor case catch cond div end fun if let not of or orelse receive rem try when xor true false undefined ok error',
+    perl: 'my our local sub package use require no return if elsif else unless while until for foreach last next redo do eval die warn print say bless ref shift unshift push pop defined undef qw and or not eq ne lt gt le ge cmp __PACKAGE__ SUPER',
+    zig: 'addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend opaque or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while true false null undefined void bool u8 u16 u32 u64 usize i8 i16 i32 i64 isize f32 f64 type anyerror Self',
+    julia: 'abstract baremodule begin break catch const continue do else elseif end export false finally for function global if import let local macro module mutable primitive quote return struct true try type using where while nothing missing Int Float64 String Bool Vector Dict Any Symbol',
+    solidity:
+      'abstract address anonymous as assembly bool break bytes bytes32 calldata catch constant constructor continue contract delete do else emit enum error event external fallback false for function if immutable import indexed interface internal is library mapping memory modifier new override payable pragma private public pure receive return returns revert storage string struct this true try type uint uint256 int int256 unchecked using view virtual while require assert msg',
+  });
   KW.javascript = KW.typescript;
+  /** @type {Record<string, [string, string]>} */
+  const BLOCK_COMMENTS = { haskell: ['{-', '-}'], fsharp: ['(*', '*)'], julia: ['#=', '=#'], lua: ['--[[', ']]'] };
   const KWSET = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));
   /** Palabras de control de flujo (se pintan como en Dark+: morado). */
   const CTRL = new Set(
@@ -225,8 +245,13 @@
   function highlightLines(code, lang, refs) {
     const kw = KWSET[lang] || KWSET.typescript;
     const py = lang === 'python';
-    const hashCom = py || lang === 'php' || lang === 'shell' || lang === 'powershell' || lang === 'graphql' || lang === 'ruby' || lang === 'elixir';
-    const dashCom = lang === 'sql';
+    const hashCom = py || ['php', 'shell', 'powershell', 'graphql', 'ruby', 'elixir', 'r', 'perl', 'julia'].includes(lang);
+    // `--` (SQL, Lua, Haskell), `%` (Erlang) y `'` (VB.NET) como comentario de línea; sin `//`
+    const dashCom = lang === 'sql' || lang === 'lua' || lang === 'haskell';
+    const pctCom = lang === 'erlang';
+    const quoteCom = lang === 'vb';
+    const noSlash = py || dashCom || pctCom || quoteCom || ['r', 'perl', 'julia'].includes(lang);
+    const noCase = lang === 'sql' || lang === 'vb';
     /** @type {{t:string, c:string, ref?:string}[]} */
     const toks = [];
     const push = (t, c, ref) => toks.push({ t, c, ref });
@@ -235,7 +260,16 @@
     while (i < n) {
       const c = code[i];
       const rest = code.slice(i, i + 3);
-      if ((!py && !dashCom && c === '/' && code[i + 1] === '/') || (hashCom && c === '#') || (dashCom && c === '-' && code[i + 1] === '-')) {
+      // comentarios de bloque propios: {- -} (Haskell), (* *) (F#), #= =# (Julia), --[[ ]] (Lua)
+      const blk = BLOCK_COMMENTS[lang];
+      if (blk && code.startsWith(blk[0], i)) {
+        const e = code.indexOf(blk[1], i + blk[0].length);
+        const end = e < 0 ? n : e + blk[1].length;
+        push(code.slice(i, end), 't-com');
+        i = end;
+        continue;
+      }
+      if ((!noSlash && c === '/' && code[i + 1] === '/') || (hashCom && c === '#') || (dashCom && c === '-' && code[i + 1] === '-') || (pctCom && c === '%') || (quoteCom && c === "'")) {
         const e = code.indexOf('\n', i);
         const end = e < 0 ? n : e;
         push(code.slice(i, end), 't-com');
@@ -277,7 +311,7 @@
         const w = m ? m[0] : c;
         const after = /^\s*(<[^<>()]*>)?\s*\(/.test(code.slice(i + w.length));
         let cls = 't-var';
-        if (kw.has(w) || (dashCom && kw.has(w.toLowerCase()))) cls = PRIM.has(w.toLowerCase()) ? 't-type' : CTRL.has(w.toLowerCase()) ? 't-ctrl' : 't-kw';
+        if (kw.has(w) || (noCase && kw.has(w.toLowerCase()))) cls = PRIM.has(w.toLowerCase()) ? 't-type' : CTRL.has(w.toLowerCase()) ? 't-ctrl' : 't-kw';
         else if (after) cls = 't-fn';
         else if (/^[A-Z]/.test(w)) cls = 't-type';
         push(w, cls, refs.get(w));
