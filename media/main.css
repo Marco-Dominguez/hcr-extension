@@ -661,3 +661,7 @@ kbd {
   .tb > span:not(.sr-only) { display: none; }
   #zoomLabel { display: inline-flex !important; }
 }
+
+/* Go: llamadas en goroutine (go f()) y diferidas (defer f()) */
+.edge.mode-go { stroke-dasharray: 6 3; }
+.edge.mode-defer { stroke-dasharray: 2 3; }

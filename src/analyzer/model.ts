@@ -83,6 +83,8 @@ export interface CodeEdge {
   line?: number;
   /** Resuelta por la extensión del lenguaje (no por el analizador heurístico) */
   exact?: boolean;
+  /** Forma especial de la llamada: `go f()` (goroutine) o `defer f()` en Go */
+  mode?: 'go' | 'defer';
 }
 
 export interface CodeGraph {
@@ -169,6 +171,11 @@ export class EdgeSet {
     const e = this.map.get(key);
     if (e) e.count++;
     else this.map.set(key, { from, to, kind, count: 1, line });
+  }
+  /** Marca una arista ya añadida con una forma especial de llamada. */
+  mark(from: string, to: string, kind: EdgeKind, mode: CodeEdge['mode']) {
+    const e = this.map.get(`${from}\u0000${to}\u0000${kind}`);
+    if (e) e.mode = mode;
   }
   values(): CodeEdge[] {
     return [...this.map.values()];

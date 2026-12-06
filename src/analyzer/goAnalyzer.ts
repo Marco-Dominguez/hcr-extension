@@ -394,8 +394,13 @@ export function analyzeGo(files: SourceFile[]): CodeGraph {
     for (const c of findCalls(body, fn.bodyStart, { newKeyword: false })) {
       // en Go una llamada sin receptor nunca es un método del tipo
       const ctxCall = c.chain.length === 0 ? { ...ctx, typeName: undefined } : ctx;
+      // `go f()` / `defer f()`: se marca la flecha (goroutine o diferida)
+      const prefix = /\b(go|defer)\s+$/.exec(fd.masked.slice(Math.max(0, c.pos - 8), c.pos));
       for (const r of resolveCall(idx, ctxCall, c)) {
-        if (r.id !== fn.node.id || r.kind === 'call') edges.add(fn.node.id, r.id, r.kind, posToLine(fd.starts, c.pos));
+        if (r.id !== fn.node.id || r.kind === 'call') {
+          edges.add(fn.node.id, r.id, r.kind, posToLine(fd.starts, c.pos));
+          if (prefix && r.kind === 'call') edges.mark(fn.node.id, r.id, 'call', prefix[1] as 'go' | 'defer');
+        }
       }
     }
   }

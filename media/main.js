@@ -814,6 +814,7 @@
       p.setAttribute('d', edgePath(a, b, e.from === e.to, isCross, isCross ? a.y + HEAD_Y : anchorY(e.from, e.line)));
       let cls = `edge ${isCross ? 'cross' : e.kind}`;
       if (back) cls += ' back';
+      if (e.mode) cls += ` mode-${e.mode}`;
       p.setAttribute('class', cls);
       p.dataset.from = e.from;
       p.dataset.to = e.to;
@@ -821,7 +822,7 @@
       p.dataset.base = baseMarker(e.kind);
       p.setAttribute('marker-end', `url(#${baseMarker(e.kind)})`);
       const title = document.createElementNS(SVGNS, 'title');
-      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ` · línea ${e.line + 1}` : ''}${e.count > 1 ? ` (×${e.count})` : ''}${!e.exact && fromN.language !== 'typescript' && fromN.language !== 'javascript' ? ' · aprox.' : ''}${e.exact ? ' · exacta' : ''}`;
+      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ` · línea ${e.line + 1}` : ''}${e.count > 1 ? ` (×${e.count})` : ''}${!e.exact && fromN.language !== 'typescript' && fromN.language !== 'javascript' ? ' · aprox.' : ''}${e.exact ? ' · exacta' : ''}${e.mode === 'go' ? ' · goroutine (go)' : e.mode === 'defer' ? ' · diferida (defer)' : ''}`;
       p.appendChild(title);
       svg.appendChild(p);
     }

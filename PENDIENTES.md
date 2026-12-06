@@ -19,6 +19,15 @@ Al terminar los pendientes, detenerse y esperar instrucciones.
 - Anotar en la sección 2 las limitaciones de cada lenguaje nuevo y marcarlo con `[x]` en la tabla.
 - Al final de todo: `npm run package` y `code --install-extension horizontal-code-reader-0.1.0.vsix --force`.
 
+### Estado actual (para retomar)
+
+- ✔ Todos los lenguajes de la sección 0 están hechos y commiteados.
+- ✔ Sección 1 completa (`src/lsp.ts`: jerarquía de llamadas, ir a definición, símbolos, reintentos, progreso, caché).
+- ▶ En curso: **sección 2**, de arriba abajo, un commit `[Feat]: …` por cada punto (marcar `[x]` en el mismo commit).
+  Luego secciones 4 y 5. Al terminar: `npm run package`, reinstalar el .vsix y detenerse a esperar instrucciones.
+- Pruebas: `npm test` (muestras en `samples/` + casos en línea al final de `src/test/run.ts`).
+- Ojo al editar con scripts: `print`, `get`, `set`… están en `NOT_CALLS` de `heuristic.ts` (no cuentan como llamadas).
+
 ## 0. Lenguajes
 
 Soportados desde el inicio: **TypeScript**, **JavaScript**, **C#** y **Python**.
@@ -83,7 +92,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### Go
 - [ ] Analizar el módulo completo (`go.mod`) y seguir llamadas entre paquetes propios (`pkg.Func()`).
 - [ ] Dejar fuera a propósito la biblioteca estándar (`fmt`, `errors`, …) para no llenar el lienzo.
-- [ ] Goroutines (`go f()`) y `defer f()` como llamadas con una marca visual.
+- [x] Goroutines (`go f()`) y `defer f()` como llamadas con una marca visual.
 - [ ] Genéricos: métodos de tipos con parámetros de tipo.
 
 ### PHP

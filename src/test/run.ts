@@ -340,5 +340,29 @@ console.log('\n=== sobrecargas (Java y C#) ===');
   expectEdgeSig(cs, 'Printer.Run', 'Printer.Print', 'int times');
 }
 
+console.log('\n=== Go: goroutines y defer ===');
+{
+  const g = analyze([
+    {
+      path: 'w.go',
+      text: `package main
+
+func worker(n int) {}
+func cleanup() {}
+func run() {
+	defer cleanup()
+	go worker(1)
+}`,
+    },
+  ]);
+  const byId = new Map(g.nodes.map((n) => [n.id, n.label]));
+  const modeOf = (to: string) => g.edges.find((e) => byId.get(e.from) === 'run' && byId.get(e.to) === to)?.mode;
+  for (const [to, mode] of [['worker', 'go'], ['cleanup', 'defer']] as const) {
+    const ok = modeOf(to) === mode;
+    console.log(`${ok ? '  ✔' : '  ✘'} run -call-> ${to} (${mode})`);
+    if (!ok) failed++;
+  }
+}
+
 console.log(failed ? `\n${failed} verificaciones fallaron` : '\nTodas las verificaciones pasaron');
 process.exit(failed ? 1 : 0);
