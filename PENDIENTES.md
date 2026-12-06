@@ -174,7 +174,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] `apply(Mod, :fun, args)` / `Kernel.apply` con módulo y átomo escritos tal cual; `defprotocol` es una interfaz y cada `defimpl P, for: T` la implementa (la función del protocolo llama a cada implementación); `@behaviour B` implementa `B` y cada `@callback` apunta a la función del mismo nombre.
 - [x] `use X` con un `__using__` del proyecto: el módulo extiende a X y las funciones definidas en su `quote` se pueden llamar sin módulo; `GenServer.call/cast/start_link(__MODULE__, …)` llega a `handle_call`/`handle_cast`/`init` del módulo destino. Las macros de librerías (Phoenix, Ecto) no se expanden.
 - [x] `import Mod` (con `only:` / `except:`): `foo()` sin módulo se busca en el propio módulo y después en los importados, respetando las listas (las funciones privadas no se importan).
-- [ ] Captures `&Mod.fun/1` sí; captures anónimas (`&(&1 + 1)`) y pipes hacia funciones locales anónimas no.
+- [x] Captures con argumentos (`&line_total(&1)`, `&Math.add_tax(&1, 1.16)`) y lo que se llama dentro de `fn … end` o en un pipe cuentan desde la función que los contiene (cubierto con un caso de prueba). Una función anónima guardada en una variable (`f.(x)`) no es un bloque, así que no hay a dónde apuntar.
 
 ### SQL
 - [ ] SQL dinámico (`EXEC('…')`, `sp_executesql`, `EXECUTE format(…)`) no se analiza: las tablas y procedimientos dentro del string no aparecen.
