@@ -14,5 +14,6 @@ import * as flutter from './dart-flutter';
 import * as dartGet from './dart-getters';
 import * as laravel from './php-laravel';
 import * as flutterApp from './dart-flutter-app';
+import * as bashInd from './bash-indirectas';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd];

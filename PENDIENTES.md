@@ -123,7 +123,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] `@property` / `@cached_property` en Python: el acceso `obj.prop` cuenta como llamada (otros decoradores: solo se muestran en la firma).
 
 ### Bash
-- [ ] Llamadas dinámicas: `$cmd args`, `eval "…"`, `"$@"` no se pueden resolver (solo se dibujan nombres escritos tal cual).
+- [x] Llamadas indirectas con el nombre escrito tal cual: `step=build; "$step"`, `eval "deploy …"`, `trap cleanup EXIT`. Lo calculado al ejecutar (`"$@"`, `$1`, nombres armados con variables) sigue sin resolverse.
 - [ ] `source otro.sh` / `. otro.sh`: hoy las funciones se buscan por nombre en todos los archivos analizados, sin respetar qué archivo se cargó ni el orden.
 - [ ] Alias (`alias x=…`) y funciones definidas dentro de otras funciones.
 - [ ] Los comandos externos (`npm`, `git`, `docker`) no se dibujan; podría mostrarse una lista de comandos usados por función.

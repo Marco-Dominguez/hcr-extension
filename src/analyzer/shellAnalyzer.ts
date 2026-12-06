@@ -128,9 +128,33 @@ export function analyzeShell(files: SourceFile[]): CodeGraph {
     if (mod) modules.push({ node: mod, ft, lines: top });
   }
 
+  // Llamadas indirectas con el nombre escrito tal cual: `cmd=deploy; $cmd`, `eval "deploy …"`, `trap cleanup EXIT`.
+  // Lo calculado en tiempo de ejecución (`"$@"`, `$1`, nombres armados con variables) no se puede resolver.
+  const fnVars = new Map<string, Map<string, string>>();
+  for (const { ft } of [...funcs, ...modules]) {
+    if (fnVars.has(ft.file)) continue;
+    const vars = new Map<string, string>();
+    for (const m of ft.src.matchAll(/(?<![\w$])(?:local\s+|declare\s+|readonly\s+)?([A-Za-z_]\w*)=(['"]?)([\w:.\-]+)\2(?=[\s;)]|$)/g))
+      if (byName.has(m[3])) vars.set(m[1], m[3]);
+    fnVars.set(ft.file, vars);
+  }
+  const atCommand = (ft: FileText, pos: number) => COMMAND_PREFIX.test(ft.masked.slice(ft.masked.lastIndexOf('\n', pos - 1) + 1, pos));
+  const indirect = (ft: FileText, text: string, offset: number): Array<[string, number]> => {
+    const out: Array<[string, number]> = [];
+    const src = ft.src.slice(offset, offset + text.length);
+    const vars = fnVars.get(ft.file)!;
+    for (const m of src.matchAll(/"?\$\{?([A-Za-z_]\w*)\}?"?(?=[\s;|&)]|$)/g)) {
+      const fn = vars.get(m[1]);
+      if (fn && atCommand(ft, offset + m.index)) out.push([fn, m.index]);
+    }
+    for (const m of src.matchAll(/\b(eval|trap)\s+(['"]?)\s*([\w:.\-]+)/g))
+      if (byName.has(m[3]) && atCommand(ft, offset + m.index)) out.push([m[3], m.index]);
+    return out;
+  };
   const scan = (owner: CodeNode, ft: FileText, text: string, offset: number) => {
     for (const [name, target] of byName)
       for (const p of commandCalls(text, name)) g.edge(owner.id, target.id, 'call', g.line(ft, offset + p));
+    for (const [name, p] of indirect(ft, text, offset)) g.edge(owner.id, byName.get(name)!.id, 'call', g.line(ft, offset + p));
   };
   for (const fn of funcs) scan(fn.node, fn.ft, fn.ft.masked.slice(fn.bodyStart, fn.bodyEnd), fn.bodyStart);
   for (const md of modules)
