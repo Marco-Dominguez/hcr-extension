@@ -4,6 +4,7 @@ import { analyzeElixir } from './elixirAnalyzer';
 import { analyzeGo } from './goAnalyzer';
 import { addGraphqlResolvers } from './gqlResolvers';
 import { addGrpcImplementations } from './grpcLinks';
+import { addSqlLinks } from './sqlLinks';
 import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
 import { analyzeKotlin } from './kotlinAnalyzer';
@@ -146,6 +147,13 @@ export function analyze(files: SourceFile[]): CodeGraph {
     result.nodes.push(...g.nodes);
     result.edges.push(...g.edges);
     warnings.push(...g.warnings);
+  }
+  if (groups.has('sql') && groups.size > 1) {
+    try {
+      addSqlLinks(result);
+    } catch (e) {
+      warnings.push(`Error enlazando SQL con el código: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   if (groups.has('protobuf') && groups.size > 1) {
     try {

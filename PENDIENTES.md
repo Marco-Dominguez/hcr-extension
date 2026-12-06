@@ -185,7 +185,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Sinónimos (`CREATE SYNONYM s FOR …`), esquema activo (`SET search_path TO a, b`, `SET SCHEMA`, `CURRENT_SCHEMA =`, `USE db`) y nombres con base de datos (`db.schema.tabla` -> `schema.tabla`) se resuelven en ese orden antes de caer en el nombre corto.
 - [x] Cada `PROCEDURE`/`FUNCTION` de un `CREATE PACKAGE BODY pkg` de Oracle es un bloque «pkg.rutina» (y `pkg.rutina(…)` lo llama); los procedimientos entre `DELIMITER $$ … $$` de MySQL quedan separados (cubierto con un caso de prueba). La especificación del paquete (sin BODY) no se dibuja.
 - [x] Sobrecargas de funciones: la llamada va a la versión con tantos parámetros como argumentos tiene (`price(1)` / `price(1, 'EUR')`); con parámetros por defecto o por nombre puede elegir la primera.
-- [ ] Unir el SQL con el código que lo invoca (strings en C#/Java/Python, ORMs) requiere analizar ambos lenguajes juntos.
+- [x] Al analizar juntos `.sql` y código de otro lenguaje, los strings con SQL de cada función (`"SELECT … FROM orders"`, `"""DELETE FROM …"""`, `"CALL p()"`, o solo `"usp_close_month"`) apuntan a las tablas y procedimientos que nombran. Los ORMs (Entity Framework, Hibernate, ActiveRecord) generan el SQL al ejecutar: no se siguen.
 
 ### C / C++
 - [ ] Sin preprocesador: `#define`, macros que generan funciones/clases e `#ifdef` (se analizan ambas ramas) no se expanden.
