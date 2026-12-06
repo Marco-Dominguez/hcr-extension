@@ -9,7 +9,7 @@
  * El código suelto del archivo aparece como un bloque «▶ archivo.rb».
  */
 import { FileText, GraphBuilder, fileText, linesOutside } from './graphBuilder';
-import { CallSite, SymbolIndex, TypeInfo, blank, resolveCall } from './heuristic';
+import { CallSite, SymbolIndex, TypeInfo, blank, matchClose, resolveCall } from './heuristic';
 import { CodeGraph, CodeNode, SourceFile } from './model';
 
 export function maskRuby(src: string): string {
@@ -183,6 +183,30 @@ export function analyzeRuby(files: SourceFile[]): CodeGraph {
       bodies.push({ node, ft, start: bodyStart < 0 || bodyStart > d.end ? d.start + dm[0].length : bodyStart, end: d.end, type, params: dm[4] ?? dm[3] ?? '' });
       if (!type) ranges.push([g.line(ft, d.start), g.line(ft, d.end)]);
     }
+    // `define_method(:ship) do |x| … end` / `define_method :ship do … end`: método con nombre escrito tal cual
+    for (const dm of ft.masked.matchAll(/\bdefine_method\s*\(?\s*:([A-Za-z_]\w*[?!=]?)\s*\)?\s*(do\b|\{)/g)) {
+      const at = dm.index ?? 0;
+      const owner = typeBlocks.filter((b) => b.start < at && b.end > at).sort((a, c) => c.start - a.start)[0];
+      const type = owner ? infoOf.get(owner) : undefined;
+      const open = at + dm[0].length - dm[2].length;
+      const end = dm[2] === '{' ? matchClose(ft.masked, open) + 1 : (blocks.find((b) => b.kw === 'do' && b.start === open)?.end ?? at + dm[0].length);
+      const name = dm[1];
+      const node = g.add(ft, {
+        name,
+        label: type ? `${type.node.name}#${name}` : name,
+        kind: type ? 'method' : 'function',
+        start: at,
+        end,
+        parent: type?.node.id,
+        signature: `define_method(:${name})`,
+        exported: true,
+      });
+      idx.nodes.set(node.id, node);
+      if (type) type.methods.set(name, [...(type.methods.get(name) ?? []), node.id]);
+      else idx.addFunction(node);
+      methodNames.add(name);
+      bodies.push({ node, ft, start: open + dm[2].length, end, type, params: '' });
+    }
     for (const b of typeBlocks) ranges.push([g.line(ft, b.start), g.line(ft, b.end)]);
     const top = linesOutside(ft.lines.length, ranges);
     const mod = g.addModule(ft, top);
@@ -225,6 +249,12 @@ export function analyzeRuby(files: SourceFile[]): CodeGraph {
         const chain = [head.startsWith('@') ? 'self' : head, ...(head.startsWith('@') ? [head.slice(1)] : []), ...parts.slice(0, -1)];
         if (name === 'new' && /^[A-Z]/.test(chain[chain.length - 1])) site = { chain: [], name: chain[chain.length - 1], isNew: true, pos };
         else if (methodNames.has(name)) site = { chain, name, isNew: false, pos };
+        else if (methodNames.has('method_missing') && chain.length === 1) {
+          // método inexistente sobre un objeto de tipo conocido que define `method_missing` -> va a method_missing
+          const recv = chain[0] === 'self' ? type?.node.name : locals.get(chain[0]);
+          const mm = recv && !/^(new|class|to_s|to_h|to_a|inspect|nil\?|is_a\?|respond_to\?|each|map|freeze|dup)$/.test(name) ? idx.findMethod(recv, 'method_missing') : [];
+          for (const id of mm ?? []) if (id !== owner.id) g.edge(owner.id, id, 'call', g.line(ft, pos));
+        }
       }
       if (!site) continue;
       for (const r of resolveCall(idx, ctx, site)) if (r.id !== owner.id || r.kind === 'call') g.edge(owner.id, r.id, r.kind, g.line(ft, pos));
