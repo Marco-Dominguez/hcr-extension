@@ -55,6 +55,10 @@ export interface DeclDialect {
   computedProps?: RegExp;
   /** Alias de importación de un archivo (enmascarado): pares [alias, nombre real]. */
   useAliases?: (masked: string) => Array<[string, string]>;
+  /** Variables que un bloque da a sus funciones (`extension (c: Circle)` en Scala). */
+  blockLocals?: (kw: string, header: string) => Array<{ name: string; type: string }>;
+  /** Ajustes del índice tras conocer todos los tipos y métodos (clases implícitas, instancias `given`). */
+  afterIndex?: (idx: SymbolIndex, types: Array<{ kw: string; name?: string; header: string; srcHeader: string; info?: TypeInfo }>) => void;
 }
 
 interface TypeDecl {
@@ -435,6 +439,10 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
   }
 
   idx.finalize();
+  D.afterIndex?.(
+    idx,
+    types.map((t) => ({ kw: t.kw, name: t.name, header: t.header, srcHeader: t.ft.src.slice(t.start, t.headerEnd), info: t.info })),
+  );
   // `use crate::billing::Invoice as Bill;` / `use x::compute as calc;`: el alias apunta al tipo o función real
   if (D.useAliases)
     for (const f of files)
@@ -554,7 +562,15 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     // genéricos con restricción: `fn f<T: Inventory>(x: T)`, `where T: Inventory`, `<T : Foo>` -> T se lee como su bound
     const bounds = genericBounds(f.header);
     const unbound = (t: string) => (bounds.size ? t.replace(/\b[A-Z]\w*\b/g, (x) => bounds.get(x) ?? x) : t);
-    for (const p of colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose))) {
+    const params = colonParams(f.ft.masked.slice(f.paramsOpen + 1, f.paramsClose));
+    // más listas de parámetros (`(using ord: Ordering[Order])`, `(implicit ec: Ctx)`) y los del bloque que
+    // contiene la función (`extension (c: Circle)`)
+    if (D.lang === 'scala') {
+      for (const pl of f.ft.masked.slice(f.paramsClose + 1, f.bodyStart).matchAll(/\(([^()]*)\)/g)) params.push(...colonParams(pl[1].replace(/\b(?:using|implicit)\b/g, ' ')));
+      const block = innermostType(f.ft, f.start);
+      if (block && D.blockLocals) params.push(...D.blockLocals(block.kw, block.header));
+    }
+    for (const p of params) {
       const t = mainTypeName(unbound(p.type).replace(/&|\bmut\b|\bdyn\b|\bimpl\b|\binout\b/g, ' '), idx);
       if (t) locals.set(p.name, t);
     }

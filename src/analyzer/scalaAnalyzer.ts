@@ -7,7 +7,7 @@
  * Scala 3 sin llaves: los bloques por indentación (`class A:`, `def f =` + líneas indentadas) se leen con
  * llaves virtuales (scala3Braces).
  */
-import { DeclDialect, analyzeDecls, maskBraces } from './declScanner';
+import { DeclDialect, analyzeDecls, colonParams, maskBraces } from './declScanner';
 import { mainTypeName } from './heuristic';
 import { CodeGraph, SourceFile } from './model';
 
@@ -67,8 +67,23 @@ export function scala3Braces(m: string): string {
     if (marker) for (let k = ln.start; k < ln.end; k++) out[k] = ' ';
     if (pops) close(pops, marker ? ln.end : ln.start + ln.indent);
     if (marker) continue;
-    const op = opener(ln.text);
     const next = lines.slice(i + 1).find((x) => x.text);
+    // `extension (c: Circle) def area = …` (en la misma línea) o `extension (c: Circle)` + defs indentados
+    const ext = /^extension\b(?:\s*\[[^\]]*\])?\s*\([^()]*\)(?:\s*\(using[^()]*\))*(\s+)def\b/.exec(ln.text);
+    if (ext) {
+      out[ln.start + ln.indent + ext[0].length - 3 - ext[1].length] = '{';
+      stack.push(ln.indent);
+      lastContent = i;
+      continue;
+    }
+    // `given Ordering[Order] with` + defs indentados: el bloque empieza en el salto de línea
+    if ((/^extension\b[^{]*\)\s*$/.test(ln.text) || /^given\b[^{=]*\bwith$/.test(ln.text)) && next && next.indent > ln.indent && ln.end < m.length) {
+      out[ln.end] = '{';
+      stack.push(ln.indent);
+      lastContent = i;
+      continue;
+    }
+    const op = opener(ln.text);
     if (op !== undefined && next && next.indent > ln.indent && !/^[{]/.test(next.text)) {
       out[ln.start + ln.indent + op] = '{';
       stack.push(ln.indent);
@@ -83,11 +98,44 @@ function scalaDialect(classNames: Set<string>): DeclDialect {
   return {
     lang: 'scala',
     mask: (s) => scala3Braces(maskBraces(s, { triple: true, charLiterals: true, nestedComments: true })),
-    typeRe: new RegExp(String.raw`(?<=^|[\n}])[ \t]*${MODS}(case\s+class|case\s+object|class|trait|object|enum)\b(?:\s+([A-Za-z_]\w*))?`, 'g'),
+    typeRe: new RegExp(String.raw`(?<=^|[\n{}])[ \t]*${MODS}(case\s+class|case\s+object|class|trait|object|enum|extension|given)\b(?:\s+([A-Za-z_]\w*))?`, 'g'),
     typeKind: (kw, _header, name) =>
-      /object/.test(kw) ? (name && classNames.has(name) ? 'members' : 'class') : kw === 'trait' ? 'interface' : kw === 'enum' ? 'enum' : /case/.test(kw) ? 'record' : 'class',
-    membersTarget: (_kw, name) => ({ target: name, bases: [] }),
-    basesOf: scalaBases,
+      kw === 'extension'
+        ? 'members'
+        : /object/.test(kw)
+          ? name && classNames.has(name)
+            ? 'members'
+            : 'class'
+          : kw === 'trait'
+            ? 'interface'
+            : kw === 'enum'
+              ? 'enum'
+              : /case/.test(kw)
+                ? 'record'
+                : 'class',
+    // `extension (c: Circle)`: sus métodos son de Circle
+    membersTarget: (kw, name, header) => ({ target: kw === 'extension' ? mainTypeName(/\(\s*\w+\s*:\s*([\w.]+)/.exec(header)?.[1] ?? '') : name, bases: [] }),
+    blockLocals: (kw, header) => (kw === 'extension' ? colonParams(/\(([^()]*)\)/.exec(header)?.[1] ?? '') : []),
+    // `given orderOrdering: Ordering[Order] with` implementa Ordering
+    basesOf: (header) =>
+      /^\s*:/.test(header)
+        ? [{ name: mainTypeName(header.replace(/^\s*:/, '').replace(/\bwith\b[\s\S]*$/, '').replace(/\[[\s\S]*$/, '')) ?? '', kind: 'implements' as const }].filter((b) => b.name)
+        : scalaBases(header),
+    afterIndex: (idx, types) => {
+      for (const t of types) {
+        if (!t.info) continue;
+        // `implicit class RichOrder(o: Order) { def summary … }`: sus métodos se usan sobre Order
+        if (/\bimplicit\s+class\b/.test(t.srcHeader)) {
+          const target = idx.type(mainTypeName(/\(\s*(?:val\s+)?\w+\s*:\s*([\w.]+)/.exec(t.header)?.[1] ?? ''));
+          if (target && target !== t.info)
+            for (const [k, ids] of t.info.methods) if (!target.methods.has(k)) target.methods.set(k, ids);
+        }
+        // instancias implícitas (`given x: Ordering[Order] with`, `implicit object X extends Ordering[Order]`):
+        // un parámetro `using`/`implicit` de ese tipo (si no es un tipo del proyecto) las usa
+        if (t.kw === 'given' || /\bimplicit\s+object\b/.test(t.srcHeader))
+          for (const b of t.info.bases) if (!idx.types.has(b) && !idx.aliases.has(b)) idx.aliases.set(b, t.info.node.name);
+      }
+    },
     funcRe: new RegExp(String.raw`(?<![\w.])${MODS}def\s+(?!this\b)()([A-Za-z_]\w*|[+\-*/%<>=!&|^~:]+(?=\s*[(\[]))`, 'g'),
     ctorRe: /(?<![\w.])def\s+this(?=\s*\()/g,
     fieldRe: new RegExp(String.raw`(?<=^|[\n}{])[ \t]*${MODS}(?:val|var)\s+([A-Za-z_]\w*)\s*:\s*([\w.\[\], ]+?)\s*(?=[=\n]|$)`, 'g'),
