@@ -171,7 +171,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Tipos de parámetros y retornos documentados: YARD (`# @param repo [Repo]`, `# @return [Invoice]`) y Sorbet (`sig { params(invoice: Invoice).returns(…) }`); `@repo = repo` toma el tipo del parámetro y `x = @repo.find(ref)` el del retorno. Los archivos `.rbi`/RBS aparte no se leen.
 
 ### Elixir
-- [ ] `apply/3`, `Kernel.apply`, protocolos (`defimpl`) y behaviours (`@callback`) no se conectan con sus implementaciones.
+- [x] `apply(Mod, :fun, args)` / `Kernel.apply` con módulo y átomo escritos tal cual; `defprotocol` es una interfaz y cada `defimpl P, for: T` la implementa (la función del protocolo llama a cada implementación); `@behaviour B` implementa `B` y cada `@callback` apunta a la función del mismo nombre.
 - [ ] Macros (`use`, `quote/unquote`) no se expanden: funciones inyectadas por `use GenServer`, Phoenix, etc. no existen en el grafo.
 - [ ] `import` sin calificar: `foo()` importado de otro módulo solo se resuelve si el nombre es único.
 - [ ] Captures `&Mod.fun/1` sí; captures anónimas (`&(&1 + 1)`) y pipes hacia funciones locales anónimas no.

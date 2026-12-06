@@ -86,29 +86,37 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
   const modules: Mod[] = [];
   const byName = new Map<string, Mod>();
   const bodies: Array<{ node: CodeNode; mod: Mod; ft: FileText; start: number; end: number }> = [];
+  /** defimpl -> protocolo y @behaviour -> behaviour */
+  const implementsOf: Array<{ mod: string; iface: string; line: number }> = [];
 
   for (const f of files) {
     const ft = fileText(f, maskElixir);
     const m = ft.masked;
     const blocks = elixirBlocks(m);
-    const mre = /(?:^|\n)[ \t]*defmodule\s+([A-Z][\w.]*)\s+do\b/g;
+    // defmodule / defprotocol (interfaz) / defimpl Proto, for: Tipo (implementación)
+    const mre = /(?:^|\n)[ \t]*(defmodule|defprotocol|defimpl)\s+([A-Z][\w.]*)(?:\s*,\s*for:\s*([A-Z][\w.]*))?\s+do\b/g;
     let mm: RegExpExecArray | null;
-    const found: Array<{ name: string; start: number; end: number }> = [];
+    const found: Array<{ name: string; start: number; end: number; kw: string; proto?: string; forType?: string }> = [];
     while ((mm = mre.exec(m))) {
-      const start = mm.index + mm[0].indexOf('defmodule');
+      const start = mm.index + mm[0].indexOf(mm[1]);
       const doPos = mm.index + mm[0].length - 2;
       const b = blocks.get(doPos);
-      found.push({ name: mm[1], start, end: b ? b.end : m.length });
+      const isImpl = mm[1] === 'defimpl';
+      found.push({ name: isImpl ? `${mm[2]}.${mm[3] ?? 'Any'}` : mm[2], start, end: b ? b.end : m.length, kw: mm[1], proto: isImpl ? mm[2] : undefined, forType: mm[3] });
     }
     for (const fm of found) {
-      // módulo anidado: nombre completo con el del padre
+      // módulo anidado: nombre completo con el del padre (defimpl lleva su propio nombre Proto.Tipo)
       const parent = found.filter((o) => o !== fm && o.start < fm.start && o.end > fm.end).sort((a, b) => b.start - a.start)[0];
-      const full = parent ? `${parent.name}.${fm.name}` : fm.name;
+      const full = parent && fm.kw !== 'defimpl' ? `${parent.name}.${fm.name}` : fm.name;
       fm.name = full;
     }
     for (const fm of found) {
       const isStruct = /\bdefstruct\b/.test(m.slice(fm.start, fm.end));
-      const node = g.add(ft, { name: fm.name.split('.').pop()!, label: fm.name, kind: isStruct ? 'struct' : 'class', start: fm.start, end: fm.end, signature: `defmodule ${fm.name}`, exported: true, code: g.code(ft, fm.start, fm.end) });
+      const kind = fm.kw === 'defprotocol' ? 'interface' : isStruct ? 'struct' : 'class';
+      const signature = fm.kw === 'defimpl' ? `defimpl ${fm.proto}, for: ${fm.forType ?? 'Any'}` : `${fm.kw} ${fm.name}`;
+      const node = g.add(ft, { name: fm.name.split('.').pop()!, label: fm.name, kind, start: fm.start, end: fm.end, signature, exported: true, code: g.code(ft, fm.start, fm.end) });
+      if (fm.proto) implementsOf.push({ mod: fm.name, iface: fm.proto, line: node.line });
+      for (const bm of m.slice(fm.start, fm.end).matchAll(/@behaviour\s+([A-Z][\w.]*)/g)) implementsOf.push({ mod: fm.name, iface: bm[1], line: node.line });
       const mod: Mod = { name: fm.name, node, ft, start: fm.start, end: fm.end, aliases: new Map(), functions: new Map() };
       modules.push(mod);
       byName.set(fm.name, mod);
@@ -184,10 +192,29 @@ export function analyzeElixir(files: SourceFile[]): CodeGraph {
       const node = target?.functions.get(fn);
       if (node) g.edge(b.node.id, node.id, 'call', g.line(b.ft, b.start + m.index));
     }
+    // `apply(Mod, :fun, args)` / `Kernel.apply(__MODULE__, :fun, [x])` con módulo y átomo escritos tal cual
+    for (const am of text.matchAll(/(?<![\w.:])(?:Kernel\.)?apply\(\s*(__MODULE__|[A-Z][\w.]*)\s*,\s*:([a-z_]\w*[?!]?)/g)) {
+      const node = resolveModule(b.mod, am[1])?.functions.get(am[2]);
+      if (node && node.id !== b.node.id) g.edge(b.node.id, node.id, 'call', g.line(b.ft, b.start + (am.index ?? 0)));
+    }
     const struct = /%([A-Z][\w.]*|__MODULE__)\{/g;
     while ((m = struct.exec(text))) {
       const target = resolveModule(b.mod, m[1]);
       if (target && target !== b.mod) g.edge(b.node.id, target.node.id, 'uses', g.line(b.ft, b.start + m.index));
+    }
+  }
+  // protocolos y behaviours: el módulo implementa la interfaz y cada función del protocolo (o `@callback`)
+  // llama a la del mismo nombre en cada implementación (como con las interfaces de los otros lenguajes)
+  for (const im of implementsOf) {
+    const mod = byName.get(im.mod);
+    const iface = mod && resolveModule(mod, im.iface);
+    if (!mod || !iface || iface === mod) continue;
+    g.edge(mod.node.id, iface.node.id, 'implements', im.line);
+    const callbacks = new Set([...iface.functions.keys(), ...[...iface.ft.masked.slice(iface.start, iface.end).matchAll(/@(?:macro)?callback\s+([a-z_]\w*[?!]?)/g)].map((x) => x[1])]);
+    for (const name of callbacks) {
+      const impl = mod.functions.get(name);
+      const decl = iface.functions.get(name);
+      if (impl) g.edge(decl ? decl.id : iface.node.id, impl.id, 'call', impl.line);
     }
   }
   return g.result(files);
