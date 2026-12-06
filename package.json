@@ -1,9 +1,9 @@
 {
-  "name": "hrc-code-story",
-  "displayName": "HRC – Horizontal Code Story",
+  "name": "horizontal-code-reader",
+  "displayName": "HCR – Horizontal Code Reader",
   "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, C#, JavaScript y Python.",
   "version": "0.1.0",
-  "publisher": "pcdsystems",
+  "publisher": "md",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
