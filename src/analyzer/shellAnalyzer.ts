@@ -101,6 +101,27 @@ export function commandCalls(text: string, name: string, caseInsensitive = false
   return out;
 }
 
+/** Palabras reservadas y builtins de bash: no son «comandos externos». */
+const SHELL_BUILTINS = new Set(
+  ('if then else elif fi for while until do done case esac in function select time return exit break continue local ' +
+    'declare typeset readonly export unset shift set source alias unalias eval exec trap wait echo printf read cd pwd ' +
+    'pushd popd dirs let test true false command builtin type hash getopts umask ulimit kill jobs fg bg disown ' +
+    'mapfile readarray shopt enable help history logout times caller complete compgen compopt suspend coproc')
+    .split(' '),
+);
+
+/** Comandos externos (`git`, `docker`, `npm`…) usados en posición de comando dentro de `text`. */
+function externalCommands(text: string, known: (w: string) => boolean): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/(?<![\w$.\-/:={}])([A-Za-z_][\w.\-]*)(?![\w.\-=:/])/g)) {
+    const w = m[1];
+    if (SHELL_BUILTINS.has(w) || known(w) || out.has(w)) continue;
+    const lineStart = text.lastIndexOf('\n', m.index - 1) + 1;
+    if (COMMAND_PREFIX.test(text.slice(lineStart, m.index))) out.add(w);
+  }
+  return [...out];
+}
+
 export function analyzeShell(files: SourceFile[]): CodeGraph {
   const g = new GraphBuilder('shell');
   const funcs: Array<{ node: CodeNode; ft: FileText; start: number; bodyStart: number; bodyEnd: number }> = [];
@@ -218,6 +239,8 @@ export function analyzeShell(files: SourceFile[]): CodeGraph {
         body = body.slice(0, a) + blank(body.slice(a, b)) + body.slice(b);
       }
     scan(fn.node, fn.ft, body, fn.bodyStart);
+    const ext = externalCommands(body, (w) => byName.has(w) || aliases.has(w));
+    if (ext.length) fn.node.signature += `  · usa: ${ext.slice(0, 8).join(', ')}${ext.length > 8 ? ' …' : ''}`;
   }
   for (const md of modules)
     for (const l of md.lines) {

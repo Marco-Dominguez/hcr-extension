@@ -126,7 +126,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Llamadas indirectas con el nombre escrito tal cual: `step=build; "$step"`, `eval "deploy …"`, `trap cleanup EXIT`. Lo calculado al ejecutar (`"$@"`, `$1`, nombres armados con variables) sigue sin resolverse.
 - [x] `source otro.sh` / `. otro.sh` (también `"$(dirname "$0")/x.sh"`): si un nombre está definido en varios archivos, gana el del mismo archivo y luego el de los archivos cargados (directa o indirectamente). El orden de ejecución (redefinir una función más abajo) no se tiene en cuenta.
 - [x] Alias (`alias dp='deploy --prod'`: usar `dp` es llamar a `deploy`) y funciones definidas dentro de otras funciones (son bloques propios y lo que llaman cuenta para ellas).
-- [ ] Los comandos externos (`npm`, `git`, `docker`) no se dibujan; podría mostrarse una lista de comandos usados por función.
+- [x] Comandos externos (`npm`, `git`, `docker`…) usados por cada función: se listan en su firma (`ship()  · usa: git, docker, npm`), visible al pasar el ratón y en el detalle.
 
 ### PowerShell
 - [ ] Llamadas dinámicas: `& $scriptBlock`, `Invoke-Expression`, `Invoke-Command` no se resuelven.
