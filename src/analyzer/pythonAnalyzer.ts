@@ -57,6 +57,8 @@ export function analyzePython(files: SourceFile[]): CodeGraph {
   const edges = new EdgeSet();
   const warnings: string[] = [];
   const idx = new SymbolIndex();
+  /** Métodos con @property / @cached_property: `obj.total` (sin paréntesis) es una llamada. */
+  const properties = new Set<string>();
   const defs: PyDef[] = [];
   const mentions: Array<{ owner: string; text: string; file: string; line: number; kind: 'uses' | 'extends' | 'implements' }> = [];
   const fileData = new Map<string, { lines: string[]; mlines: string[]; masked: string; starts: number[] }>();
@@ -209,6 +211,7 @@ export function analyzePython(files: SourceFile[]): CodeGraph {
           };
           nodes.push(node);
           idx.nodes.set(id, node);
+          if (container && decorators.some((d) => /^@(?:\w+\.)*(?:property|cached_property|setter|getter)\b/.test(d))) properties.add(id);
           if (container) {
             edges.add(container.node.id, id, 'member');
             if (isInit) container.ctor = id;
@@ -315,6 +318,16 @@ export function analyzePython(files: SourceFile[]): CodeGraph {
       for (const c of findCalls(ml, fd.starts[j], { newKeyword: false })) {
         for (const r of resolveCall(idx, ctx, c)) {
           if (r.id !== d.node.id || r.kind === 'call') edges.add(d.node.id, r.id, r.kind, j);
+        }
+      }
+      // propiedades: self.total, order.subtotal (acceso sin paréntesis a un método @property)
+      if (properties.size) {
+        const pr = /(?<![\w.])((?:[A-Za-z_]\w*\.)+)([A-Za-z_]\w*)\b(?!\s*\()/g;
+        let pm: RegExpExecArray | null;
+        while ((pm = pr.exec(ml))) {
+          const chain = pm[1].slice(0, -1).split('.');
+          const site = { chain, name: pm[2], isNew: false, pos: fd.starts[j] + pm.index };
+          for (const r of resolveCall(idx, ctx, site)) if (properties.has(r.id) && r.id !== d.node.id) edges.add(d.node.id, r.id, 'call', j);
         }
       }
       // funciones pasadas como argumento: map(calc_line, items)

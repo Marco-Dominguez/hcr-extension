@@ -109,7 +109,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### C# / Python
 - [x] Sobrecargas en C# (por número de argumentos).
-- [ ] Decoradores y `@property` en Python.
+- [x] `@property` / `@cached_property` en Python: el acceso `obj.prop` cuenta como llamada (otros decoradores: solo se muestran en la firma).
 
 ### Bash
 - [ ] Llamadas dinámicas: `$cmd args`, `eval "…"`, `"$@"` no se pueden resolver (solo se dibujan nombres escritos tal cual).
