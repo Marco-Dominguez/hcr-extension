@@ -247,6 +247,15 @@
       "vscodeIds": [
         "groovy"
       ]
+    },
+    "r": {
+      "name": "R",
+      "extensions": [
+        "r"
+      ],
+      "vscodeIds": [
+        "r"
+      ]
     }
   },
   "components": {

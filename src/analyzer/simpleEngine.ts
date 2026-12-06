@@ -197,7 +197,7 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
     const text = view(b);
     const params = new Map(d.paramTypes?.(key(b.fn?.params ?? '')) ?? []);
     for (const w of selfOf(b)) {
-      const re = new RegExp(`\\b${w}\\s*\\.\\s*([A-Za-z_]\\w*)\\s*=(?!=)\\s*(?:new\\s+)?([A-Za-z_]\\w*)\\s*(?:\\.\\s*(?:new|create|init)\\b)?\\s*([(\\n;]|$)`, 'gm');
+      const re = new RegExp(`\\b${w}\\s*\\.\\s*([A-Za-z_]\\w*)\\s*(?:=(?!=)|<-)\\s*(?:new\\s+)?([A-Za-z_]\\w*)\\s*(?:\\.\\s*(?:new|create|init)\\b)?\\s*([(\\n;]|$)`, 'gm');
       for (const m of text.matchAll(re)) {
         if (typeOf(m[2])) b.type.fields.set(m[1], key(m[2]));
         else if (params.has(m[2]) && typeOf(params.get(m[2]))) b.type.fields.set(m[1], key(params.get(m[2])!));
@@ -224,8 +224,11 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
       // `Tipo.new(…)` / `Tipo$new(…)` cuando el tipo no tiene un método `new`: es su constructor
       if (site.chain.length === 1 && /^(new|create)$/.test(site.name) && !site.opaqueReceiver) {
         const t = typeOf(site.chain[0], ft.file);
-        if (t?.ctor && !idx.findMethod(key(t.node.name), site.name).length) {
-          g.edge(owner.id, t.ctor, 'call', line(site.pos));
+        // el constructor del tipo o, si no tiene, el heredado
+        let ctor: string | undefined;
+        for (let c = t, n = 0; c && !ctor && n < 8; c = idx.type(c.bases[0]), n++) ctor = c.ctor;
+        if (t && ctor && !idx.findMethod(key(t.node.name), site.name).length) {
+          g.edge(owner.id, ctor, 'call', line(site.pos));
           return;
         }
       }

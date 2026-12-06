@@ -20,6 +20,7 @@ import php from './php';
 import powershell from './powershell';
 import protobuf from './protobuf';
 import python from './python';
+import r from './r';
 import razor from './razor';
 import ruby from './ruby';
 import rust from './rust';
@@ -31,4 +32,4 @@ import swift from './swift';
 import typescript from './typescript';
 import vue from './vue';
 
-export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, go, graphql, groovy, html, java, kotlin, lua, objc, php, powershell, protobuf, python, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };
+export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, blade, cpp, csharp, dart, django, elixir, go, graphql, groovy, html, java, kotlin, lua, objc, php, powershell, protobuf, python, r, razor, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };

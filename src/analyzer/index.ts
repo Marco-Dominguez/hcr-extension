@@ -22,6 +22,7 @@ import { analyzeSql } from './sqlAnalyzer';
 import { analyzeScala } from './scalaAnalyzer';
 import { analyzeCpp } from './cppAnalyzer';
 import { analyzePython } from './pythonAnalyzer';
+import { analyzeR } from './rAnalyzer';
 import { analyzeRuby } from './rubyAnalyzer';
 import { analyzeRust } from './rustAnalyzer';
 import { analyzeShell } from './shellAnalyzer';
@@ -56,6 +57,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   lua: analyzeLua,
   objc: analyzeObjc,
   groovy: analyzeGroovy,
+  r: analyzeR,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */
