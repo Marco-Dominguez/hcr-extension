@@ -524,6 +524,60 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     return out;
   }
 
+  /**
+   * Patrones de Scala: `case c: Circle =>`, `case o @ Order(_, _) =>` y `case Order(id, lines) =>` (los nombres
+   * toman el tipo de cada campo del case class, por posición) valen hasta el siguiente `case` o el fin del bloque.
+   * Devuelve también los extractores usados (`Order(…)` en un patrón -> su `unapply` o el tipo).
+   */
+  function scalaPatternScopes(raw: string, f: FuncDecl) {
+    const scopes: Array<{ from: number; to: number; names: Map<string, string>; receiver?: string }> = [];
+    const extractors: Array<{ pos: number; type: string }> = [];
+    const patterns: Array<[number, number]> = [];
+    const fieldsByPos = (t: string) => {
+      const sig = idx.type(t)?.node.signature ?? '';
+      const hp = /^[^(]*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/.exec(sig);
+      return hp ? colonParams(hp[1].replace(/\b(?:val|var|private|protected|override)\b/g, ' ')).map((p) => p.type) : [];
+    };
+    const re = /\bcase\s+(?:([a-z_]\w*)\s*:\s*([A-Z][\w.]*)|(?:([a-z_]\w*)\s*@\s*)?([A-Z]\w*)\s*\(([^()]*)\))[^=]*?=>/g;
+    for (const m of raw.matchAll(re)) {
+      const start = (m.index ?? 0) + m[0].length;
+      patterns.push([f.bodyStart + (m.index ?? 0), f.bodyStart + start]);
+      // hasta el siguiente `case` del mismo nivel o la llave que cierra el bloque
+      let depth = 0;
+      let end = raw.length;
+      for (let i = start; i < raw.length; i++) {
+        const c = raw[i];
+        if ('([{'.includes(c)) depth++;
+        else if (')]}'.includes(c)) {
+          if (depth === 0) {
+            end = i;
+            break;
+          }
+          depth--;
+        } else if (depth === 0 && c === 'c' && /^case\b/.test(raw.slice(i, i + 5)) && !/\w/.test(raw[i - 1] ?? '')) {
+          end = i;
+          break;
+        }
+      }
+      const names = new Map<string, string>();
+      if (m[1]) {
+        const t = mainTypeName(m[2], idx);
+        if (t && idx.type(t)) names.set(m[1], t);
+      } else if (m[4] && idx.type(m[4])) {
+        if (m[3]) names.set(m[3], m[4]);
+        const types = fieldsByPos(m[4]);
+        splitTopLevel(m[5]).forEach((b, k) => {
+          const nm = /^\s*([a-z_]\w*)\s*$/.exec(b);
+          const t = nm && nm[1] !== '_' && types[k] ? mainTypeName(cleanType(types[k]), idx) : undefined;
+          if (nm && t && idx.type(t)) names.set(nm[1], t);
+        });
+        extractors.push({ pos: f.bodyStart + (m.index ?? 0), type: m[4] });
+      }
+      if (names.size) scopes.push({ from: f.bodyStart + start, to: f.bodyStart + end, names });
+    }
+    return { scopes, extractors, patterns };
+  }
+
   /** `<T: A + B, U>` y `where T: A` de una cabecera de función -> T -> A (solo tipos del proyecto). */
   function genericBounds(header: string): Map<string, string> {
     const out = new Map<string, string>();
@@ -622,6 +676,18 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
     }
     const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: D.selfWords, file: f.ft.file };
     const scopes = D.implicitParam ? lambdaScopes(raw, f, type, locals) : D.lang === 'scala' ? scalaLambdaScopes(raw, f, type, locals) : [];
+    const patterns: Array<[number, number]> = [];
+    if (D.lang === 'scala') {
+      const pat = scalaPatternScopes(raw, f);
+      patterns.push(...pat.patterns);
+      scopes.push(...pat.scopes);
+      // `case Order(…) =>`: usa el extractor (el `unapply` del compañero si existe; si no, el case class)
+      for (const ex of pat.extractors) {
+        const ti = idx.type(ex.type)!;
+        const un = ti.methods.get('unapply')?.[0];
+        g.edge(node.id, un ?? ti.node.id, un ? 'call' : 'uses', g.line(f.ft, ex.pos));
+      }
+    }
     /** variables visibles en `pos`: las locales más los parámetros de las lambdas que lo contienen */
     const localsAt = (pos: number) => {
       const inside = scopes.filter((s) => s.from <= pos && pos < s.to);
@@ -631,6 +697,15 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
       return names;
     };
     for (const c of findCalls(body, f.bodyStart, { newKeyword: false })) {
+      // Scala: `Order(…)` dentro de un patrón es el extractor (ya contado); `Order(…)` con `apply` en el compañero lo llama
+      if (patterns.some(([a, b]) => c.pos >= a && c.pos < b)) continue;
+      if (D.lang === 'scala' && c.chain.length === 0 && !locals.has(c.name) && !/\bnew\s+$/.test(raw.slice(Math.max(0, c.pos - f.bodyStart - 8), c.pos - f.bodyStart))) {
+        const ap = idx.type(c.name, f.ft.file)?.methods.get('apply');
+        if (ap?.length) {
+          g.edge(node.id, ap[0], 'call', g.line(f.ft, c.pos));
+          continue;
+        }
+      }
       let cctx = c.chain.length === 0 && !D.bareCallsAreMethods ? { ...ctx, typeName: undefined } : ctx;
       // dentro de lambdas: `it` / el parámetro con nombre tienen el tipo del elemento; `apply`/`with` cambian el receptor
       const inside = scopes.filter((s) => s.from <= c.pos && c.pos < s.to).sort((a, b) => b.to - b.from - (a.to - a.from));
