@@ -276,6 +276,15 @@
       "vscodeIds": [
         "fsharp"
       ]
+    },
+    "haskell": {
+      "name": "Haskell",
+      "extensions": [
+        "hs"
+      ],
+      "vscodeIds": [
+        "haskell"
+      ]
     }
   },
   "components": {

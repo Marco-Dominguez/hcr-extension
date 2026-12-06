@@ -6,6 +6,7 @@ import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
 import { analyzeFsharp } from './fsharpAnalyzer';
 import { analyzeGo } from './goAnalyzer';
+import { analyzeHaskell } from './haskellAnalyzer';
 import { addGraphqlResolvers } from './gqlResolvers';
 import { addGrpcImplementations } from './grpcLinks';
 import { addSqlLinks } from './sqlLinks';
@@ -62,6 +63,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   r: analyzeR,
   vb: analyzeVb,
   fsharp: analyzeFsharp,
+  haskell: analyzeHaskell,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

@@ -47,6 +47,8 @@ export interface SFunc {
   global?: boolean;
   /** Nombres que en el cuerpo son variables y no llamadas (para `bareCalls`). */
   bound?: string[];
+  /** Rangos absolutos del cuerpo que no se leen como llamadas (cabeceras de cláusulas y firmas de Haskell). */
+  skip?: Array<[number, number]>;
 }
 
 export interface SDialect {
@@ -186,6 +188,11 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
 
   const view = (b: { ft: FileText; start: number; end: number; fn?: SFunc }) => {
     let text = b.ft.masked.slice(b.start, b.end);
+    for (const [a, z] of b.fn?.skip ?? []) {
+      const s = Math.max(a, b.start) - b.start;
+      const e = Math.min(z, b.end) - b.start;
+      if (e > s) text = text.slice(0, s) + blank(text.slice(s, e)) + text.slice(e);
+    }
     if (d.key) text = d.key(text);
     return d.normalize ? d.normalize(text, b.fn) : text;
   };
