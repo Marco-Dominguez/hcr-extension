@@ -263,6 +263,16 @@ export function analyzePowerShell(files: SourceFile[]): CodeGraph {
     reach.set(file, seen);
     return seen;
   };
+  /** Tipo que devuelve cada función: `[OutputType([Order])]`, `return [Order]::new(…)` o `New-Object Order`. */
+  const fnReturn = new Map<string, string>();
+  for (const b of bodies) {
+    if (b.owner.kind !== 'function') continue;
+    const head = b.ft.masked.slice(b.start, b.end);
+    const out = /\[OutputType\(\s*\[([A-Za-z_][\w.]*)\]/i.exec(head) ?? /\[OutputType\(\s*['"]([A-Za-z_][\w.]*)/i.exec(b.ft.src.slice(b.start, b.end));
+    const ret = out ?? /\breturn\s+(?:\[([A-Za-z_][\w.]*)\]::new\b|New-Object\s+(?:-TypeName\s+)?([A-Za-z_][\w.]*))/i.exec(head);
+    const t = ret && (ret[1] ?? ret[2]);
+    if (t && idx.type(t)) fnReturn.set(b.owner.name.toLowerCase(), t);
+  }
   const pickFn = (lower: string, file: string): CodeNode | undefined => {
     const all = allFuncs.get(lower);
     if (!all) return undefined;
@@ -300,6 +310,24 @@ export function analyzePowerShell(files: SourceFile[]): CodeGraph {
     for (const src of [params, raw]) while ((lm = typed.exec(src))) if (idx.type(lm[1])) locals.set(lm[2], lm[1]);
     const assign = /\$([A-Za-z_]\w*)\s*=\s*(?:New-Object\s+(?:-TypeName\s+)?|\[)([A-Za-z_][\w.]*)/gi;
     while ((lm = assign.exec(raw))) if (idx.type(lm[2])) locals.set(lm[1], lm[2]);
+    // variables sin tipo: `$o = Get-Order` (tipo de retorno de la función), `$r = $this.Repo` (tipo del campo),
+    // `foreach ($o in $orders)` con `[Order[]]$orders`
+    for (const m of raw.matchAll(/\$([A-Za-z_]\w*)\s*=\s*([A-Za-z][\w-]*)/g)) {
+      const t = fnReturn.get(m[2].toLowerCase());
+      if (t) locals.set(m[1], t);
+    }
+    if (type)
+      for (const m of raw.matchAll(/\$([A-Za-z_]\w*)\s*=\s*\$this\.([A-Za-z_]\w*)(?!\s*\()/gi)) {
+        const t = type.fields.get(m[2]);
+        if (t && idx.type(t)) locals.set(m[1], t);
+      }
+    const arrays = new Map<string, string>();
+    for (const src of [params, raw])
+      for (const m of src.matchAll(/\[([A-Za-z_][\w.]*)\[\]\]\s*\$([A-Za-z_]\w*)/g)) if (idx.type(m[1])) arrays.set(m[2], m[1]);
+    for (const m of raw.matchAll(/\bforeach\s*\(\s*\$([A-Za-z_]\w*)\s+in\s+\$([A-Za-z_]\w*)/gi)) {
+      const t = arrays.get(m[2]);
+      if (t) locals.set(m[1], t);
+    }
     const body = normalizeBody(raw);
     const ctx = { ownerId: owner.id, typeName: type?.node.name, locals, selfWords: ['this'], file: ft.file };
     for (const c of findCalls(body, start, { newKeyword: true })) {
