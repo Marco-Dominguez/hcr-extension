@@ -46,6 +46,9 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
   const refs: Array<{ owner: string; type: string; scope: string; line: number; pkg: string }> = [];
   /** paquete del archivo que se está leyendo (`package shop.v1;`) */
   let pkg = '';
+  /** campo de un `extend` (opción personalizada) -> bloque del extend */
+  const extFields = new Map<string, CodeNode>();
+  const optionUses: Array<{ owner: string; name: string; line: number }> = [];
 
   const register = (full: string, node: CodeNode) => {
     byName.set(full, node);
@@ -64,6 +67,7 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
       // campos entre la última definición y esta: [repeated] Tipo nombre = n;  map<K, V> nombre = n;
       if (!owner) return;
       const chunk = m.slice(last, end);
+      for (const om of chunk.matchAll(/\(\s*\.?([\w.]+)\s*\)\s*(?:\.\s*[\w.]+\s*)?=/g)) optionUses.push({ owner: owner.id, name: om[1], line: g.line(ft, last + (om.index ?? 0)) });
       const fre = /(?:^|[;{}\n])\s*(?:(?:repeated|optional|required)\s+)?(map\s*<\s*[\w.]+\s*,\s*([\w.]+)\s*>|([A-Za-z_][\w.]*))\s+[A-Za-z_]\w*\s*=\s*\d+/g;
       let fm: RegExpExecArray | null;
       while ((fm = fre.exec(chunk))) {
@@ -86,6 +90,7 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
           parent: owner?.id,
           signature: ft.src.slice(start, mm.index + mm[0].length - 1).replace(/\s+/g, ' ').trim(),
         });
+        for (const om of m.slice(mm.index, end).matchAll(/\(\s*\.?([\w.]+)\s*\)\s*(?:\.\s*[\w.]+\s*)?=/g)) optionUses.push({ owner: node.id, name: om[1], line: g.line(ft, mm.index + (om.index ?? 0)) });
         refs.push({ owner: node.id, type: mm[4], scope, line: node.line, pkg });
         refs.push({ owner: node.id, type: mm[5], scope, line: node.line, pkg });
         last = end;
@@ -95,8 +100,24 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
       const open = mm.index + mm[0].length - 1;
       const close = matchClose(m, open);
       const kw = mm[1];
-      if (kw === 'oneof' || kw === 'extend') {
-        // los campos de oneof pertenecen al mensaje actual; extend añade campos a otro mensaje
+      if (kw === 'extend') {
+        // `extend google.protobuf.FieldOptions { string rule = 50001; }` (opciones personalizadas) o
+        // `extend Order { optional Note note = 100; }` (proto2): bloque propio que usa el tipo extendido;
+        // sus campos son las opciones que se usan como `(rule)` / `[(rule) = …]`
+        const ext = g.add(ft, { name: `extend ${mm[2]}`, kind: 'record', start, end: close + 1, signature: `extend ${mm[2]}` });
+        refs.push({ owner: ext.id, type: mm[2], scope, line: ext.line, pkg });
+        for (const fm of m.slice(open + 1, close).matchAll(/\b([A-Za-z_]\w*)\s*=\s*\d+/g)) {
+          extFields.set(fm[1], ext);
+          if (pkg) extFields.set(`${pkg}.${fm[1]}`, ext);
+        }
+        last = open + 1;
+        parseBlock(ft, open + 1, close, scope, ext);
+        last = close + 1;
+        re.lastIndex = close + 1;
+        continue;
+      }
+      if (kw === 'oneof') {
+        // los campos de oneof pertenecen al mensaje actual
         last = open + 1;
         parseBlock(ft, open + 1, close, scope, owner);
         last = close + 1;
@@ -144,6 +165,11 @@ export function analyzeProtobuf(files: SourceFile[]): CodeGraph {
       byName.get(t) ||
       (/^[A-Z]/.test(t) || !t.includes('.') ? byName.get(t.split('.').pop()!) : undefined);
     if (target && target.id !== r.owner) g.edge(r.owner, target.id, 'uses', r.line);
+  }
+  // `option (rule) = …` / `[(validate.rules).string = …]` -> el extend que declara la opción
+  for (const u of optionUses) {
+    const ext = extFields.get(u.name) ?? extFields.get(u.name.split('.').pop()!);
+    if (ext && ext.id !== u.owner) g.edge(u.owner, ext.id, 'uses', u.line);
   }
   return g.result(files);
 }

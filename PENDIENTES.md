@@ -142,7 +142,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### Protobuf
 - [x] Los `import "x/y.proto"` se siguen al abrir archivos `.proto` (se buscan junto al archivo y en sus carpetas padre, hasta 100), y los tipos se resuelven por paquete como protoc (`common.Money` desde `shop.orders` -> `shop.common.Money`; `google.protobuf.Timestamp` no cae en un `Timestamp` propio). Los importados que no están en el proyecto (`google/protobuf/*`) no se dibujan.
-- [ ] Opciones personalizadas (`option (x) = …`) y `extend` de proto2 se leen solo como campos.
+- [x] Cada `extend X { … }` es un bloque propio que usa `X` y los tipos de sus campos; las opciones personalizadas (`option (audit) = …`, `[(rule).min = 1]`) apuntan al `extend` que las declara.
 - [ ] Unir los `rpc` con su implementación en el servidor (código generado).
 
 ### Kotlin
