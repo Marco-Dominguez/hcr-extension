@@ -1,5 +1,6 @@
 /* Verificaciones por lenguaje: una por carpeta de samples/ */
 import { Graph } from '../expect';
+import angular from './angular';
 import astro from './astro';
 import cpp from './cpp';
 import csharp from './csharp';
@@ -23,4 +24,4 @@ import swift from './swift';
 import typescript from './typescript';
 import vue from './vue';
 
-export const CHECKS: Record<string, (g: Graph) => void> = { astro, cpp, csharp, dart, elixir, go, graphql, java, kotlin, php, powershell, protobuf, python, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };
+export const CHECKS: Record<string, (g: Graph) => void> = { angular, astro, cpp, csharp, dart, elixir, go, graphql, java, kotlin, php, powershell, protobuf, python, ruby, rust, scala, shell, sql, svelte, swift, typescript, vue };

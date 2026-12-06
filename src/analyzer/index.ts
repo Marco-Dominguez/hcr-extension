@@ -1,3 +1,4 @@
+import { HTML_RE, addAngularTemplates } from './angular';
 import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
@@ -24,6 +25,7 @@ import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } f
 import { analyzeTypeScript } from './tsAnalyzer';
 
 export * from './model';
+export { angularTemplateFiles } from './angular';
 
 const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) => CodeGraph> = {
   typescript: analyzeTypeScript,
@@ -96,7 +98,13 @@ export function analyze(files: SourceFile[]): CodeGraph {
     list.push(f);
     groups.set(key, list);
   };
+  const htmlFiles: SourceFile[] = [];
   for (const f of files) {
+    // .html: solo como plantilla de un componente de Angular (templateUrl)
+    if (HTML_RE.test(f.path)) {
+      htmlFiles.push(f);
+      continue;
+    }
     // Vue / Svelte / Astro: el script va al analizador de TS; el template se añade después
     if (frameworkOf(f.path)) {
       const info = extractComponent(f.path, f.text);
@@ -167,6 +175,13 @@ export function analyze(files: SourceFile[]): CodeGraph {
       addGraphqlResolvers(result, groups.get('typescript')!);
     } catch (e) {
       warnings.push(`Error enlazando resolvers de GraphQL: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  if (groups.has('typescript')) {
+    try {
+      addAngularTemplates(result, groups.get('typescript')!, htmlFiles);
+    } catch (e) {
+      warnings.push(`Error analizando plantillas de Angular: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (components.length) {

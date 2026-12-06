@@ -184,8 +184,10 @@ export async function collectDependencies(main: SourceFile, opts: DepsOptions): 
  * Deja el archivo principal completo y, de las dependencias, solo lo que usa directamente (llamadas, tipos,
  * herencia) más los contenedores de lo que queda (la clase de un método), con las aristas entre lo que queda.
  */
-export function focusOnFile(graph: CodeGraph, mainPath: string): CodeGraph {
-  const isMain = (file: string) => path.resolve(file).toLowerCase() === path.resolve(mainPath).toLowerCase();
+export function focusOnFile(graph: CodeGraph, mainPath: string | string[]): CodeGraph {
+  // el archivo y lo que es parte de él (la plantilla .html de un componente de Angular)
+  const mains = new Set((Array.isArray(mainPath) ? mainPath : [mainPath]).map((p) => path.resolve(p).toLowerCase()));
+  const isMain = (file: string) => mains.has(path.resolve(file).toLowerCase());
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const main = new Set(graph.nodes.filter((n) => isMain(n.file)).map((n) => n.id));
   const keep = new Set(main);

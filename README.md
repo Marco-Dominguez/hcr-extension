@@ -50,6 +50,10 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
 - **Vue / Svelte / Astro**: el `<script>` (o el frontmatter de Astro) se analiza como TypeScript/JavaScript, con los mismos números de línea del archivo.
   Vue también admite la Options API (`methods`, `computed`, `watch` y `this.metodo()`). El template se muestra como un bloque
   «Componente · template» con flechas hacia las funciones que usa (eventos, interpolaciones, directivas) y hacia los componentes hijos.
+- **React** (y Preact, Solid, Next.js…): los componentes son funciones o clases de `.tsx` / `.jsx`; `<Hijo />` se dibuja como una llamada.
+- **Angular**: la plantilla de cada componente (`template:` en línea o el `.html` de `templateUrl`, que se carga solo) es un bloque
+  «Componente · template» con flechas hacia los métodos de la clase que usa (`(click)`, `[prop]`, `{{ }}`, `*ngIf`, `@if`, `@for`, `@let`…),
+  hacia los componentes hijos por su selector, las directivas de atributo y el `transform` de los pipes (`| nombre`).
 - **C#**, **Java**, **Dart** y **PHP** comparten un analizador heurístico de lenguajes con llaves (cada uno con su dialecto:
   `extends/implements`, constructores con nombre de Dart, `$this->`, `self::`, `parent::` y propiedades promovidas de PHP).
   En PHP, el código suelto del archivo aparece como un bloque «▶ archivo.php».

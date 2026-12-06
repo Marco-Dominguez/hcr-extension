@@ -4,23 +4,12 @@
  */
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { analyze, SourceFile } from './analyzer';
+import { analyze, angularTemplateFiles, SourceFile } from './analyzer';
 import { asksOnOpen, collectDependencies, depsLanguageOf, focusOnFile } from './dependencies';
-import { languageFor, postGraphRefined, revealInText, setupWebview } from './webviewHost';
+import { languageFor, postGraphRefined, readSource, revealInText, setupWebview } from './webviewHost';
 import { setActiveView } from './statusBar';
 
 export const VIEW_TYPE = 'hrc.storyView';
-
-/** Lee un archivo del disco (o del editor, si está abierto con cambios sin guardar). */
-async function readSource(file: string): Promise<string | undefined> {
-  const open = vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'file' && d.uri.fsPath.toLowerCase() === file.toLowerCase());
-  if (open) return open.getText();
-  try {
-    return new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(vscode.Uri.file(file)));
-  } catch {
-    return undefined;
-  }
-}
 
 export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
   /** Línea a enfocar cuando se abra la vista de un archivo (viene del cursor del editor de texto). */
@@ -58,6 +47,8 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     let disposed = false;
     let withDeps = false;
     let started = false;
+    /** Plantillas de Angular cargadas: si se editan, la vista se actualiza. */
+    let watched = new Set<string>();
     /** `announce`: el usuario acaba de activarlo; si no hay nada que importar, se le dice. */
     const update = async (focusLine?: number, announce = false) => {
       if (disposed) return;
@@ -73,9 +64,14 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
         }
         files = [main, ...deps];
       }
+      // Angular: la plantilla (templateUrl) es parte del propio componente, se carga siempre
+      const templates = document.uri.scheme === 'file' ? await angularTemplateFiles([main], readSource) : [];
+      if (disposed || mine !== seq) return;
+      files = [...files, ...templates];
+      watched = new Set(templates.map((t) => t.path.toLowerCase()));
       let graph = analyze(files);
-      if (files.length > 1) graph = focusOnFile(graph, filePath);
-      const meta = { title: fileName, mode: 'file' as const, canImportDeps, withDeps, depsCount: files.length - 1, mainFile: filePath };
+      if (files.length > 1) graph = focusOnFile(graph, [filePath, ...templates.map((t) => t.path)]);
+      const meta = { title: fileName, mode: 'file' as const, canImportDeps, withDeps, depsCount: files.length - 1 - templates.length, mainFile: filePath };
       void postGraphRefined(panel.webview, graph, meta, () => !disposed && mine === seq && document.uri.scheme === 'file' && !document.isDirty, focusLine);
     };
 
@@ -114,7 +110,7 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     const subs: vscode.Disposable[] = [
       panel.onDidChangeViewState((e) => setActiveView(panel.webview, e.webviewPanel.active)),
       vscode.workspace.onDidChangeTextDocument((e) => {
-        if (e.document.uri.toString() !== key) return;
+        if (e.document.uri.toString() !== key && !(e.document.uri.scheme === 'file' && watched.has(e.document.uri.fsPath.toLowerCase()))) return;
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => void update(), 400);
       }),

@@ -49,6 +49,17 @@ export interface ViewMeta {
   mainFile?: string;
 }
 
+/** Lee un archivo del disco (o del editor, si está abierto con cambios sin guardar). */
+export async function readSource(file: string): Promise<string | undefined> {
+  const open = vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'file' && d.uri.fsPath.toLowerCase() === file.toLowerCase());
+  if (open) return open.getText();
+  try {
+    return new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(vscode.Uri.file(file)));
+  } catch {
+    return undefined;
+  }
+}
+
 export function postGraph(
   webview: vscode.Webview,
   graph: CodeGraph,

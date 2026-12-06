@@ -1,0 +1,9 @@
+<h2>Carrito</h2>
+<!-- {{ unusedInTemplate() }} -->
+@if (!isEmpty()) {
+  @for (item of cart.items; track item.id) {
+    <app-cart-item [item]="item" (removed)="remove(item.id)" appHighlight></app-cart-item>
+  }
+  <p>Total: {{ total | money }}</p>
+  <button (click)="checkout()" [disabled]="isEmpty() || false">Pagar</button>
+}
