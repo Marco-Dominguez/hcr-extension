@@ -11,5 +11,6 @@ import * as goPkgs from './go-paquetes';
 import * as goGen from './go-genericos';
 import * as phpTpl from './php-plantillas';
 import * as flutter from './dart-flutter';
+import * as dartGet from './dart-getters';
 
-export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter];
+export const CASES: Array<{ title: string; run: () => void }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet];

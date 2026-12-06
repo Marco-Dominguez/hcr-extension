@@ -344,6 +344,22 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
     if (open !== undefined && close !== undefined) parseScope(fc, open + 1, close, info);
   }
 
+  /** Getters/setters (`double get total`, `set discount(…)`): se calculan una vez, al resolver cuerpos. */
+  const accessorIds = new Set<string>();
+  const accessorNames = new Set<string>();
+  let accessorsReady = false;
+  function accessors() {
+    if (!accessorsReady) {
+      accessorsReady = true;
+      for (const n of nodes)
+        if (n.kind === 'method' && new RegExp(`\\b(get|set)\\s+${n.name}\\b`).test(n.signature)) {
+          accessorIds.add(n.id);
+          accessorNames.add(n.name);
+        }
+    }
+    return accessorIds;
+  }
+
   /** Cabecera de método/función (no tipo, no control de flujo). */
   function isMethodHeader(hdr: string): boolean {
     if (TYPE_RE.test(hdr)) return false;
@@ -649,6 +665,18 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
         const pos = pm.bodyStart + lm.index;
         const site = lm[2] === 'new' ? { chain: [], name: lm[1], isNew: true, pos } : { chain: [lm[1]], name: lm[2], isNew: false, pos };
         for (const r of resolveCall(idx, ctx, site)) if (r.id !== pm.owner.id) edges.add(pm.owner.id, r.id, r.kind, posToLine(starts, pos));
+      }
+    }
+    // getters/setters (Dart): `cart.total`, `subtotal * 2`, `cart.discount = 5` sin paréntesis son llamadas
+    if (D.getterRe && accessors().size) {
+      const ar = /(?<![\w.$])((?:[A-Za-z_]\w*\s*\??\.\s*)*)([A-Za-z_]\w*)\b(?!\s*[(<])/g;
+      while ((lm = ar.exec(body))) {
+        if (!accessorNames.has(lm[2])) continue;
+        const chain = lm[1] ? lm[1].split(/\s*\??\.\s*/).filter(Boolean) : [];
+        if (chain.length === 0 && locals.has(lm[2])) continue;
+        const pos = pm.bodyStart + lm.index;
+        for (const r of resolveCall(idx, ctx, { chain, name: lm[2], isNew: false, pos }))
+          if (accessorIds.has(r.id) && r.id !== pm.owner.id) edges.add(pm.owner.id, r.id, 'call', posToLine(starts, pos));
       }
     }
     // constructores: super(...) / this(...) dentro del cuerpo (Java) o : base(...) / : this(...) (C#, Dart)

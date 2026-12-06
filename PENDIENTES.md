@@ -116,7 +116,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Probar con proyectos reales de Flutter.
 - [x] Árbol de widgets de `build()` enlazado como el «template» de Vue: `Hijo(...)` llama al `build` del hijo (o de `_HijoState`), y los callbacks `onPressed: _metodo` son llamadas.
 - [x] Métodos de extensión (`extension X on Y`) resueltos desde el tipo extendido.
-- [ ] Getters/setters con cuerpo de bloque y `setState`.
+- [x] Getters/setters (con cuerpo de bloque o `=>`): el acceso `obj.total` / `obj.x = v` cuenta como llamada; lo que va dentro de `setState(() { … })` cuenta desde el método.
 
 ### C# / Python
 - [x] Sobrecargas en C# (por número de argumentos).
