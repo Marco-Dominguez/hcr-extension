@@ -221,16 +221,58 @@ export function analyzeRuby(files: SourceFile[]): CodeGraph {
   }
   idx.finalize();
 
-  // campos: @x = Clase.new(...)
+  // tipos de parámetros y retorno documentados encima del método:
+  // YARD `# @param order [Order]` / `# @return [Invoice]` y Sorbet `sig { params(order: Order).returns(Invoice) }`
+  const paramTypes = new Map<string, Map<string, string>>(); // id del método -> parámetro -> tipo
+  const returnOf = new Map<string, string>(); // id del método -> tipo
+  const known = (t: string) => {
+    const n = t.replace(/^T\.nilable\(|\)$/g, '').split('::').pop()!.trim();
+    return idx.type(n) ? n : undefined;
+  };
+  for (const b of bodies) {
+    const def = b.node.line;
+    const lines: string[] = [];
+    for (let l = def - 1; l >= 0 && l >= def - 30; l--) {
+      const s = b.ft.lines[l].trim();
+      if (s.startsWith('#') || /^sig\b/.test(s) || (lines.length && /^[a-z_]+\(|^\.|^\}|^end$|^returns/.test(s))) lines.unshift(s);
+      else break;
+    }
+    const doc = lines.join('\n');
+    if (!doc) continue;
+    const pt = new Map<string, string>();
+    for (const m of doc.matchAll(/@param\s+([a-z_]\w*)\s+\[([A-Z][\w:]*)/g)) if (known(m[2])) pt.set(m[1], known(m[2])!);
+    for (const m of doc.matchAll(/@param\s+\[([A-Z][\w:]*)[^\]]*\]\s+([a-z_]\w*)/g)) if (known(m[1])) pt.set(m[2], known(m[1])!);
+    const sig = /params\(([\s\S]*?)\)\s*(?:\.\s*returns\(([^)]*)\))?/.exec(doc);
+    if (sig) for (const m of sig[1].matchAll(/([a-z_]\w*)\s*:\s*((?:T\.nilable\()?[A-Z][\w:]*)/g)) if (known(m[2])) pt.set(m[1], known(m[2])!);
+    if (pt.size) paramTypes.set(b.node.id, pt);
+    const ret = /@return\s+\[([A-Z][\w:]*)/.exec(doc)?.[1] ?? sig?.[2] ?? /\breturns\(\s*([A-Z][\w:]*)/.exec(doc)?.[1];
+    if (ret && known(ret)) returnOf.set(b.node.id, known(ret)!);
+  }
+  /** tipo que devuelve `metodo` (del tipo dado o, si no, de cualquier tipo con un solo método con ese nombre) */
+  const returnType = (name: string, typeName?: string) => {
+    const ids = typeName ? idx.findMethod(typeName, name) : idx.methodsNamed(name);
+    const ts = new Set(ids.map((id) => returnOf.get(id)).filter(Boolean));
+    return ts.size === 1 ? [...ts][0] : undefined;
+  };
+
+  // campos: @x = Clase.new(...) / @x = parametro_con_tipo
   for (const b of bodies) {
     if (!b.type) continue;
     const re = /@([a-z_]\w*)\s*=\s*([A-Z]\w*)(?:::[A-Z]\w*)*\.new\b/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(b.ft.masked.slice(b.start, b.end)))) if (idx.type(m[2])) b.type.fields.set(m[1], m[2]);
+    const pt = paramTypes.get(b.node.id);
+    if (pt) for (const fm of b.ft.masked.slice(b.start, b.end).matchAll(/@([a-z_]\w*)\s*=\s*([a-z_]\w*)\s*$/gm)) if (pt.has(fm[2])) b.type.fields.set(fm[1], pt.get(fm[2])!);
   }
   const scan = (owner: CodeNode, ft: FileText, start: number, end: number, type: TypeInfo | undefined, params = '') => {
     const text = ft.masked.slice(start, end);
-    const locals = new Map<string, string>();
+    const locals = new Map<string, string>(paramTypes.get(owner.id));
+    // `x = buscar(…)` / `x = repo.find(…)` con `@return [Tipo]` documentado
+    for (const am of text.matchAll(/(?<![\w@.])([a-z_]\w*)\s*=(?![=~>])\s*(?:(self|@?[a-z_]\w*)\s*\.\s*)?([a-z_]\w*[?!]?)\b(?!\s*=)/g)) {
+      const recv = !am[2] || am[2] === 'self' ? type?.node.name : am[2].startsWith('@') ? type?.fields.get(am[2].slice(1)) : locals.get(am[2]);
+      const t = am[2] && am[2] !== 'self' && !recv ? undefined : returnType(am[3], recv) ?? (!am[2] ? returnType(am[3]) : undefined);
+      if (t) locals.set(am[1], t);
+    }
     const assigned = new Set<string>();
     // parámetros del método y de bloques (`|line, i|`): una palabra suelta con ese nombre es la variable, no una llamada
     for (const pm of params.matchAll(/(?:^|,)\s*[*&]{0,2}([a-z_]\w*)/g)) assigned.add(pm[1]);

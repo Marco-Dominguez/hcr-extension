@@ -168,7 +168,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] `define_method(:nombre)` crea un método (con sus llamadas); una llamada a un método inexistente sobre un objeto de tipo conocido que define `method_missing` va a `method_missing`; `send(:x)` ya contaba. Los nombres armados al ejecutar (`send("ship_#{tipo}")`, `define_method(nombre)`) no se pueden resolver.
 - [x] Llamadas sin paréntesis ni receptor: cuentan si el nombre es un método del código analizado (si no, no hay a dónde apuntar) y no es una variable local, un parámetro del método ni un parámetro de bloque (`|subtotal|`).
 - [x] Mixins: `include` / `extend` / `prepend` aportan los métodos del módulo a la clase (flecha «implementa» hacia el módulo); `attr_reader`/`attr_accessor` usan el tipo del `@campo` cuando se conoce (`@repo = Repo.new`), así `order.repo.save` llega a `Repo#save`.
-- [ ] El tipo de las variables locales solo se infiere de `Clase.new`; parámetros sin tipo (salvo RBS/Sorbet, no soportados).
+- [x] Tipos de parámetros y retornos documentados: YARD (`# @param repo [Repo]`, `# @return [Invoice]`) y Sorbet (`sig { params(invoice: Invoice).returns(…) }`); `@repo = repo` toma el tipo del parámetro y `x = @repo.find(ref)` el del retorno. Los archivos `.rbi`/RBS aparte no se leen.
 
 ### Elixir
 - [ ] `apply/3`, `Kernel.apply`, protocolos (`defimpl`) y behaviours (`@callback`) no se conectan con sus implementaciones.
