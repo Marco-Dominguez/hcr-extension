@@ -62,6 +62,8 @@ export function analyzeGraphql(files: SourceFile[]): CodeGraph {
   /** Directivas declaradas (`directive @auth(requires: Role) on FIELD_DEFINITION`) y dónde se usan. */
   const directives = new Map<string, CodeNode>();
   const directiveUses: Array<{ ft: FileText; pos: number; name: string; type: string }> = [];
+  /** unión o interfaz -> tipos concretos posibles (miembros de la unión / tipos que la implementan) */
+  const possible = new Map<string, string[]>();
 
   for (const f of files) {
     const ft = fileText(f, maskGraphql);
@@ -135,11 +137,16 @@ export function analyzeGraphql(files: SourceFile[]): CodeGraph {
         t.node.code += '\n\n' + g.code(ft, start, end);
       }
       const impl = /\bimplements\s+([^{]*)/.exec(head);
-      if (impl) for (const i of impl[1].split(/[&,\s]+/).filter(Boolean)) refs.push({ owner: t.node.id, type: i, line, kind: 'implements' });
+      if (impl)
+        for (const i of impl[1].split(/[&,\s]+/).filter(Boolean)) {
+          refs.push({ owner: t.node.id, type: i, line, kind: 'implements' });
+          possible.set(i, [...(possible.get(i) ?? []), name]);
+        }
       if (mm[5] === '=') {
         for (const u of m.slice(mm.index + mm[0].length, end).split('|')) {
           const un = named(u);
           if (un) refs.push({ owner: t.node.id, type: un, line, kind: 'uses' });
+          if (un) possible.set(name, [...(possible.get(name) ?? []), un]);
         }
       }
       if (open >= 0 && kw !== 'enum') {
@@ -220,6 +227,12 @@ export function analyzeGraphql(files: SourceFile[]): CodeGraph {
         }
         if (m[j] === '{') {
           const e = matchClose(m, j);
+          // unión/interfaz sin `... on Tipo`: puede ser cualquiera de sus tipos concretos (se marcan todos)
+          if (fieldType && possible.has(fieldType) && !/\.\.\.\s*on\b/.test(m.slice(j, e)))
+            for (const c of possible.get(fieldType)!) {
+              const ct = types.get(c);
+              if (ct) g.edge(op.node.id, ct.node.id, 'uses', g.line(op.ft, fieldPos));
+            }
           walk(j, e, fieldType);
           i = e + 1;
         } else i = j;

@@ -136,7 +136,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### GraphQL
 - [x] Directivas declaradas (`directive @auth(…) on …`) y escalares personalizados (`scalar DateTime`) tienen bloque; los tipos, campos y operaciones que los usan apuntan a ellos. Las directivas propias de GraphQL (`@deprecated`, `@include`, `@skip`) no se dibujan.
-- [ ] Operaciones con selección sobre uniones/interfaces sin `... on Tipo` no saben a qué tipo concreto apuntan.
+- [x] Selección sobre una unión/interfaz sin `... on Tipo`: la operación apunta a todos sus tipos concretos posibles (miembros de la unión o tipos que implementan la interfaz), igual que con las interfaces de los otros lenguajes.
 - [x] Esquemas y operaciones dentro de `gql\`…\`` / `graphql\`…\`` en TS/JS se analizan como GraphQL (en su archivo y línea originales, junto al código TS).
 - [ ] Unir operaciones con los resolvers del backend (requiere entender el framework: Apollo, Hot Chocolate, graphql-go…).
 
