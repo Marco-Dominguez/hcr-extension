@@ -4,6 +4,7 @@ import { Engine, addServerTemplates, razorCSharp, templateEngineOf } from './ser
 import { analyzeCSharp } from './csharpAnalyzer';
 import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
+import { analyzeFsharp } from './fsharpAnalyzer';
 import { analyzeGo } from './goAnalyzer';
 import { addGraphqlResolvers } from './gqlResolvers';
 import { addGrpcImplementations } from './grpcLinks';
@@ -60,6 +61,7 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   groovy: analyzeGroovy,
   r: analyzeR,
   vb: analyzeVb,
+  fsharp: analyzeFsharp,
 };
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */

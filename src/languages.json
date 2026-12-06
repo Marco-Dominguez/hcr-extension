@@ -265,6 +265,17 @@
       "vscodeIds": [
         "vb"
       ]
+    },
+    "fsharp": {
+      "name": "F#",
+      "extensions": [
+        "fs",
+        "fsi",
+        "fsx"
+      ],
+      "vscodeIds": [
+        "fsharp"
+      ]
     }
   },
   "components": {
