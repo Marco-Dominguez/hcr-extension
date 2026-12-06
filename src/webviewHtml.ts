@@ -110,6 +110,10 @@ ${p.styleTag}
             <option value="javascript">JavaScript</option>
             <option value="csharp">C#</option>
             <option value="python">Python</option>
+            <option value="java">Java</option>
+            <option value="go">Go</option>
+            <option value="php">PHP</option>
+            <option value="dart">Dart</option>
           </select>
         </label>
       </div>

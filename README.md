@@ -4,7 +4,7 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **C#**, **JavaScript** y **Python**, más componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`).
+Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP** y **Dart**, más componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`).
 
 ## Uso
 
@@ -49,7 +49,12 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
 - **Vue / Svelte / Astro**: el `<script>` (o el frontmatter de Astro) se analiza como TypeScript/JavaScript, con los mismos números de línea del archivo.
   Vue también admite la Options API (`methods`, `computed`, `watch` y `this.metodo()`). El template se muestra como un bloque
   «Componente · template» con flechas hacia las funciones que usa (eventos, interpolaciones, directivas) y hacia los componentes hijos.
-- **C#** y **Python**: analizadores heurísticos (sin compilar) que detectan tipos, miembros y llamadas, y resuelven receptores
+- **C#**, **Java**, **Dart** y **PHP** comparten un analizador heurístico de lenguajes con llaves (cada uno con su dialecto:
+  `extends/implements`, constructores con nombre de Dart, `$this->`, `self::`, `parent::` y propiedades promovidas de PHP).
+  En PHP, el código suelto del archivo aparece como un bloque «▶ archivo.php».
+- **Go**: detecta structs, interfaces, funciones y métodos con receptor; las interfaces se implementan de forma implícita
+  (un tipo con todos los métodos de la interfaz aparece como implementación).
+- Todos ellos, igual que el de **Python**, son heurísticos (sin compilar): detectan tipos, miembros y llamadas, y resuelven receptores
   usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
   o con sobrecargas ambiguas.
 

@@ -111,7 +111,7 @@ export class StoryPanel {
     // Código pegado: abrir un documento sin título con ese fragmento
     const f = this.files.find((x) => x.path === file);
     if (!f) return;
-    const languageId = f.language === 'csharp' ? 'csharp' : f.language ?? 'typescript';
+    const languageId = f.language ?? 'typescript';
     const doc = await vscode.workspace.openTextDocument({ content: f.text, language: languageId });
     const pos = new vscode.Position(line, 0);
     await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, selection: new vscode.Range(pos, pos) });

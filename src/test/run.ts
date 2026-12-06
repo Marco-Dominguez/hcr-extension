@@ -10,7 +10,7 @@ function collect(dir: string): SourceFile[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...collect(p));
-    else if (/\.(ts|tsx|js|jsx|cs|py|vue|svelte|astro)$/.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
+    else if (/\.(ts|tsx|js|jsx|cs|py|java|go|php|dart|vue|svelte|astro)$/.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
   }
   return out;
 }
@@ -23,7 +23,63 @@ function expectEdge(g: ReturnType<typeof analyze>, from: string, to: string, kin
   if (!ok) failed++;
 }
 
-for (const lang of ['typescript', 'csharp', 'python', 'vue', 'svelte', 'astro']) {
+const backendChecks: Record<string, (g: ReturnType<typeof analyze>) => void> = {
+  java: (g) => {
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.calculateOrderTotal', 'call');
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
+    expectEdge(g, 'OrderService.processOrder', 'Order.setTotal', 'call');
+    expectEdge(g, 'OrderService.calculateOrderTotal', 'OrderService.calculateLineTotal', 'call');
+    expectEdge(g, 'OrderService.calculateOrderTotal', 'Order.getItems', 'call');
+    expectEdge(g, 'OrderService.reserveOrderStock', 'MemoryInventory.reserve', 'call');
+    expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.getProduct', 'call');
+    expectEdge(g, 'Shop.main', 'MemoryInventory.constructor', 'call');
+    expectEdge(g, 'Shop.main', 'OrderService.processOrder', 'call');
+    expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
+    expectEdge(g, 'Order', 'OrderItem', 'uses');
+    expectEdge(g, 'OrderItem', 'Product', 'uses');
+  },
+  go: (g) => {
+    expectEdge(g, 'OrderService.ProcessOrder', 'OrderService.CalculateOrderTotal', 'call');
+    expectEdge(g, 'OrderService.ProcessOrder', 'OrderService.ReserveOrderStock', 'call');
+    expectEdge(g, 'OrderService.CalculateOrderTotal', 'calculateLineTotal', 'call');
+    expectEdge(g, 'OrderService.ReserveOrderStock', 'MemoryInventory.Reserve', 'call');
+    expectEdge(g, 'MemoryInventory.Reserve', 'MemoryInventory.GetProduct', 'call');
+    expectEdge(g, 'Run', 'NewMemoryInventory', 'call');
+    expectEdge(g, 'Run', 'OrderService.ProcessOrder', 'call');
+    expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
+    expectEdge(g, 'Order', 'OrderItem', 'uses');
+    expectEdge(g, 'OrderItem', 'Product', 'uses');
+  },
+  php: (g) => {
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.calculateOrderTotal', 'call');
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
+    expectEdge(g, 'OrderService.calculateOrderTotal', 'OrderService.calculateLineTotal', 'call');
+    expectEdge(g, 'OrderService.reserveOrderStock', 'MemoryInventory.reserve', 'call');
+    expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.getProduct', 'call');
+    expectEdge(g, 'makeService', 'OrderService.constructor', 'call');
+    expectEdge(g, 'makeService', 'MemoryInventory.constructor', 'call');
+    expectEdge(g, '▶ OrderService.php', 'makeService', 'call');
+    expectEdge(g, '▶ OrderService.php', 'OrderService.processOrder', 'call');
+    expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
+    expectEdge(g, 'OrderItem', 'Product', 'uses');
+  },
+  dart: (g) => {
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.calculateOrderTotal', 'call');
+    expectEdge(g, 'OrderService.processOrder', 'OrderService.reserveOrderStock', 'call');
+    expectEdge(g, 'OrderService.calculateOrderTotal', 'OrderService.calculateLineTotal', 'call');
+    expectEdge(g, 'OrderService.reserveOrderStock', 'MemoryInventory.reserve', 'call');
+    expectEdge(g, 'MemoryInventory.reserve', 'MemoryInventory.getProduct', 'call');
+    expectEdge(g, 'MemoryInventory.empty', 'MemoryInventory.constructor', 'call');
+    expectEdge(g, 'main', 'MemoryInventory.constructor', 'call');
+    expectEdge(g, 'main', 'OrderService.constructor', 'call');
+    expectEdge(g, 'main', 'OrderService.processOrder', 'call');
+    expectEdge(g, 'MemoryInventory', 'Inventory', 'implements');
+    expectEdge(g, 'Order', 'OrderItem', 'uses');
+    expectEdge(g, 'OrderItem', 'Product', 'uses');
+  },
+};
+
+for (const lang of ['typescript', 'csharp', 'python', 'vue', 'svelte', 'astro', 'java', 'go', 'php', 'dart']) {
   const files = collect(path.join(root, lang));
   const g = analyze(files);
   console.log(`\n=== ${lang}: ${g.nodes.length} nodos, ${g.edges.length} aristas ===`);
@@ -32,7 +88,8 @@ for (const lang of ['typescript', 'csharp', 'python', 'vue', 'svelte', 'astro'])
   for (const e of g.edges.filter((e) => e.kind !== 'member')) console.log(`  ${byId.get(e.from)} -${e.kind}-> ${byId.get(e.to)}${e.count > 1 ? ' x' + e.count : ''}`);
   if (g.warnings.length) console.log('  advertencias:', g.warnings);
 
-  if (lang === 'typescript') {
+  if (backendChecks[lang]) backendChecks[lang](g);
+  else if (lang === 'typescript') {
     expectEdge(g, 'processOrder', 'calculateOrderTotal', 'call');
     expectEdge(g, 'processOrder', 'reserveOrderStock', 'call');
     expectEdge(g, 'processOrder', 'Inventory.constructor', 'call');

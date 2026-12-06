@@ -1,10 +1,21 @@
-import { analyzeCSharp } from './csharpAnalyzer';
+import { analyzeCSharp, analyzeDart, analyzeJava, analyzePhp } from './csharpAnalyzer';
+import { analyzeGo } from './goAnalyzer';
 import { CodeGraph, Language, SourceFile, detectLanguage } from './model';
 import { analyzePython } from './pythonAnalyzer';
 import { ExtractedComponent, addTemplateNodes, extractComponent, frameworkOf } from './sfc';
 import { analyzeTypeScript } from './tsAnalyzer';
 
 export * from './model';
+
+const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) => CodeGraph> = {
+  typescript: analyzeTypeScript,
+  csharp: analyzeCSharp,
+  python: analyzePython,
+  java: analyzeJava,
+  go: analyzeGo,
+  php: analyzePhp,
+  dart: analyzeDart,
+};
 
 /** Analiza un conjunto de archivos (de uno o varios lenguajes) y devuelve un único grafo. */
 export function analyze(files: SourceFile[]): CodeGraph {
@@ -34,10 +45,10 @@ export function analyze(files: SourceFile[]): CodeGraph {
   }
 
   const result: CodeGraph = { nodes: [], edges: [], files: files.map((f) => f.path), warnings };
-  for (const [lang, list] of groups) {
+  for (const [lang, list] of groups as Map<Exclude<Language, 'javascript'>, SourceFile[]>) {
     let g: CodeGraph;
     try {
-      g = lang === 'typescript' ? analyzeTypeScript(list) : lang === 'csharp' ? analyzeCSharp(list) : analyzePython(list);
+      g = ANALYZERS[lang](list);
     } catch (e) {
       warnings.push(`Error analizando ${lang}: ${e instanceof Error ? e.message : String(e)}`);
       continue;

@@ -173,6 +173,14 @@
       'abstract as async await base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach get goto if implicit in init int interface internal is lock long namespace new null object operator out override params private protected public readonly record ref return sbyte sealed set short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using var virtual void volatile when where while yield required',
     python:
       'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self cls match case',
+    java:
+      'abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long native new null package private protected public record return short static strictfp super switch synchronized this throw throws transient true false try var void volatile while yield sealed permits',
+    go:
+      'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false iota bool byte error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 any',
+    php:
+      'abstract and array as break callable case catch class clone const continue declare default do echo else elseif empty enum extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new null or print private protected public readonly require require_once return self static parent switch throw trait try unset use var while xor yield true false int float string bool void mixed never',
+    dart:
+      'abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory false final finally for get if implements import in interface is late library mixin new null on operator part required rethrow return sealed set show static super switch sync this throw true try typedef var void when while with yield int double num bool String',
   };
   KW.javascript = KW.typescript;
   const KWSET = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));
@@ -193,6 +201,7 @@
   function highlightLines(code, lang, refs) {
     const kw = KWSET[lang] || KWSET.typescript;
     const py = lang === 'python';
+    const hashCom = py || lang === 'php';
     /** @type {{t:string, c:string, ref?:string}[]} */
     const toks = [];
     const push = (t, c, ref) => toks.push({ t, c, ref });
@@ -201,7 +210,7 @@
     while (i < n) {
       const c = code[i];
       const rest = code.slice(i, i + 3);
-      if ((!py && c === '/' && code[i + 1] === '/') || (py && c === '#')) {
+      if ((!py && c === '/' && code[i + 1] === '/') || (hashCom && c === '#')) {
         const e = code.indexOf('\n', i);
         const end = e < 0 ? n : e;
         push(code.slice(i, end), 't-com');
@@ -215,7 +224,7 @@
         i = end;
         continue;
       }
-      if (py && (rest === '"""' || rest === "'''")) {
+      if ((py || lang === 'dart' || lang === 'java') && (rest === '"""' || rest === "'''")) {
         const e = code.indexOf(rest, i + 3);
         const end = e < 0 ? n : e + 3;
         push(code.slice(i, end), 't-str');
@@ -373,7 +382,7 @@
         : esc(n.label);
     const tags = [];
     if (n.isAsync) tags.push('async');
-    if (n.exported) tags.push(n.language === 'csharp' ? 'public' : n.language === 'python' ? '' : 'export');
+    if (n.exported) tags.push(n.language === 'csharp' || n.language === 'java' || n.language === 'php' ? 'public' : n.language === 'typescript' || n.language === 'javascript' ? 'export' : '');
     let outN, inN;
     if (isFlow(n)) {
       outN = callsOut(n.id).length;
@@ -787,7 +796,7 @@
       p.dataset.base = baseMarker(e.kind);
       p.setAttribute('marker-end', `url(#${baseMarker(e.kind)})`);
       const title = document.createElementNS(SVGNS, 'title');
-      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ` · línea ${e.line + 1}` : ''}${e.count > 1 ? ` (×${e.count})` : ''}${fromN.language === 'csharp' || fromN.language === 'python' ? ' · aprox.' : ''}`;
+      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ` · línea ${e.line + 1}` : ''}${e.count > 1 ? ` (×${e.count})` : ''}${fromN.language !== 'typescript' && fromN.language !== 'javascript' ? ' · aprox.' : ''}`;
       p.appendChild(title);
       svg.appendChild(p);
     }

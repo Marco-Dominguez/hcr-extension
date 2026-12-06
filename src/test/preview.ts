@@ -15,7 +15,7 @@ function collect(dir: string): SourceFile[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...collect(p));
-    else if (/\.(ts|tsx|js|jsx|cs|py|vue|svelte|astro)$/.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
+    else if (/\.(ts|tsx|js|jsx|cs|py|java|go|php|dart|vue|svelte|astro)$/.test(e.name)) out.push({ path: p, text: fs.readFileSync(p, 'utf8') });
   }
   return out;
 }

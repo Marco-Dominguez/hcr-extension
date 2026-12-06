@@ -1,5 +1,5 @@
 /**
- * Utilidades compartidas por los analizadores heurísticos (C#, Python):
+ * Utilidades compartidas por los analizadores heurísticos (C#, Java, Dart, PHP, Go, Python):
  * enmascarado de comentarios/strings, índice de símbolos y resolución de llamadas.
  */
 import { CodeNode, EdgeSet, NodeKind } from './model';
@@ -200,7 +200,9 @@ const NOT_CALLS = new Set([
   'if', 'for', 'foreach', 'while', 'switch', 'catch', 'using', 'lock', 'return', 'nameof', 'typeof', 'sizeof',
   'default', 'checked', 'unchecked', 'fixed', 'when', 'elif', 'and', 'or', 'not', 'in', 'is', 'lambda', 'with',
   'assert', 'yield', 'await', 'print', 'del', 'except', 'super', 'base', 'this', 'self', 'def', 'class', 'new',
-  'throw', 'raise', 'get', 'set', 'init', 'var', 'async', 'stackalloc',
+  'throw', 'raise', 'get', 'set', 'init', 'var', 'async', 'stackalloc', 'parent', 'static', 'function', 'fn',
+  'array', 'isset', 'empty', 'unset', 'elseif', 'echo', 'require', 'require_once', 'include', 'include_once', 'declare',
+  'synchronized', 'instanceof', 'func', 'go', 'defer', 'select', 'chan', 'interface', 'struct',
 ]);
 
 /** Extrae llamadas de un cuerpo enmascarado. */
@@ -265,9 +267,14 @@ export function resolveCall(idx: SymbolIndex, ctx: CallContext, c: CallSite): { 
 
   // Resolver la cadena de receptores
   let head = chain.shift()!;
-  if (head === 'super' || head === 'base') {
+  if (head === 'super' || head === 'base' || head === 'parent') {
     const t = idx.type(ctx.typeName, ctx.file);
     for (const b of t?.bases ?? []) {
+      if (c.name === '__construct') {
+        const bt = idx.type(b);
+        if (bt?.ctor) return [{ id: bt.ctor, kind: 'call' }];
+        continue;
+      }
       const m = idx.findMethod(b, c.name);
       if (m.length) return res(m.slice(0, 1));
     }
@@ -330,7 +337,7 @@ export function mainTypeName(typeText: string, idx?: SymbolIndex): string | unde
   if (idx) {
     // Preferir el primer tipo conocido (para Optional[Inventory], Task<Order>...)
     const known = ids.find((x) => idx.types.has(x));
-    if (known && !['List', 'IEnumerable', 'IList', 'ICollection', 'Dictionary', 'list', 'dict', 'set', 'Set', 'Map', 'Array'].includes(ids[0])) return known;
+    if (known && !['List', 'IEnumerable', 'IList', 'ICollection', 'Dictionary', 'list', 'dict', 'set', 'Set', 'Map', 'Array', 'ArrayList', 'LinkedList', 'HashMap', 'HashSet', 'Collection', 'Iterable', 'Stream', 'array', 'map'].includes(ids[0])) return known;
   }
   return ids[0];
 }

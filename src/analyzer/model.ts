@@ -1,6 +1,9 @@
 /** Modelo de grafo común a todos los lenguajes. No depende de 'vscode'. */
 
-export type Language = 'typescript' | 'javascript' | 'csharp' | 'python';
+export type Language = 'typescript' | 'javascript' | 'csharp' | 'python' | 'java' | 'go' | 'php' | 'dart';
+
+/** Lenguajes analizados por heurísticas (sin compilador): sus aristas son aproximadas. */
+export const HEURISTIC_LANGUAGES: ReadonlySet<Language> = new Set(['csharp', 'python', 'java', 'go', 'php', 'dart']);
 
 export type NodeKind =
   | 'function'
@@ -90,13 +93,33 @@ export function detectLanguage(path: string): Language | undefined {
     case 'py':
     case 'pyw':
       return 'python';
+    case 'java':
+      return 'java';
+    case 'go':
+      return 'go';
+    case 'php':
+    case 'phtml':
+      return 'php';
+    case 'dart':
+      return 'dart';
   }
   return undefined;
 }
 
 /** Heurística para código pegado sin nombre de archivo. */
 export function guessLanguage(text: string): Language {
-  const score = { typescript: 0, javascript: 0, csharp: 0, python: 0 } as Record<Language, number>;
+  const score = { typescript: 0, javascript: 0, csharp: 0, python: 0, java: 0, go: 0, php: 0, dart: 0 } as Record<Language, number>;
+  if (/<\?php/.test(text)) score.php += 10;
+  if (/\$this->|\bfunction\s+\w+\s*\([^)]*\$\w+/.test(text)) score.php += 4;
+  if (/^\s*package\s+\w+\s*$/m.test(text)) score.go += 5;
+  if (/^\s*func\s+(\([^)]*\)\s*)?\w+\s*\(/m.test(text)) score.go += 4;
+  if (/:=/.test(text)) score.go += 2;
+  if (/^\s*package\s+[\w.]+;/m.test(text)) score.java += 5;
+  if (/^\s*import\s+(static\s+)?[\w.]+(\.\*)?;/m.test(text)) score.java += 3;
+  if (/\bpublic\s+static\s+void\s+main\s*\(\s*String/.test(text)) score.java += 4;
+  if (/@Override|\bextends\s+\w+(\s*<[^>]*>)?\s+implements\b/.test(text)) score.java += 2;
+  if (/^\s*import\s+'(package|dart):/m.test(text)) score.dart += 6;
+  if (/\bFuture<[^>]*>\s+\w+\s*\([^)]*\)\s*async\b|\bWidget\s+build\s*\(|\blate\s+(final\s+)?\w/.test(text)) score.dart += 4;
   if (/^\s*(def|class)\s+\w+.*:\s*$/m.test(text)) score.python += 3;
   if (/^\s*(from\s+\S+\s+)?import\s+\w+/m.test(text) && !/[;{}]/.test(text)) score.python += 2;
   if (/\bself\b/.test(text)) score.python += 2;
