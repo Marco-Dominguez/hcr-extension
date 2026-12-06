@@ -105,10 +105,22 @@ export class SymbolIndex {
   }
   /** Alias de tipos (`use App\\Foo as Bar;` en PHP): alias -> nombre real. */
   aliases = new Map<string, string>();
+  /** Paquete/namespace de cada archivo y, por archivo, qué paquete importa cada nombre (Java). */
+  packages = new Map<string, string>();
+  imports = new Map<string, Map<string, string>>();
   type(name: string | undefined, preferFile?: string): TypeInfo | undefined {
     if (!name) return undefined;
     const list = this.types.get(name) ?? this.types.get(this.aliases.get(name) ?? '');
     if (!list) return undefined;
+    // varias clases con el mismo nombre: la importada por el archivo, luego la de su mismo paquete
+    if (list.length > 1 && preferFile && this.packages.size) {
+      const same = list.find((t) => t.node.file === preferFile);
+      if (same) return same;
+      const imp = this.imports.get(preferFile)?.get(name);
+      const pkg = imp ?? this.packages.get(preferFile);
+      const hit = pkg !== undefined ? list.find((t) => this.packages.get(t.node.file) === pkg) : undefined;
+      if (hit) return hit;
+    }
     return list.find((t) => t.node.file === preferFile) ?? list[0];
   }
   addFunction(n: CodeNode) {
@@ -134,10 +146,10 @@ export class SymbolIndex {
   }
 
   /** Busca un método en el tipo, sus bases y (si es interfaz) sus implementaciones. */
-  findMethod(typeName: string, method: string, seen = new Set<string>()): string[] {
+  findMethod(typeName: string, method: string, seen = new Set<string>(), file?: string): string[] {
     if (seen.has(typeName)) return [];
     seen.add(typeName);
-    const t = this.type(typeName);
+    const t = this.type(typeName, file);
     if (!t) return [];
     const own = t.methods.get(method);
     // método declarado en una interfaz/trait/protocolo: también sus implementaciones
@@ -343,7 +355,7 @@ export function resolveCall(idx: SymbolIndex, ctx: CallContext, c: CallSite): { 
   while (chain.length && receiverType) receiverType = idx.fieldType(receiverType, chain.shift()!);
 
   if (receiverType) {
-    const m = idx.findMethod(receiverType, c.name);
+    const m = idx.findMethod(receiverType, c.name, undefined, ctx.file);
     if (m.length) {
       const fit = byArgs(idx, m, c.args);
       return res(fit.length > 4 ? fit.slice(0, 4) : fit);

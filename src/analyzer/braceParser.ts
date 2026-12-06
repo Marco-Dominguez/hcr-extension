@@ -46,6 +46,8 @@ export interface BraceDialect {
   moduleNode: boolean;
   /** Alias de tipos declarados en los archivos (alias -> nombre real). */
   aliases?: (files: SourceFile[]) => Map<string, string>;
+  /** Paquete del archivo e imports `nombre -> paquete` (Java), para clases con el mismo nombre. */
+  fileScope?: (src: string) => { pkg?: string; imports: Map<string, string> };
   /** Referencias a métodos `Tipo::metodo` / `this::metodo` (Java). */
   methodRefs?: boolean;
   /** Bases que se declaran dentro del cuerpo del tipo (`use MiTrait;` en PHP). Recibe el cuerpo enmascarado. */
@@ -165,6 +167,12 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
   const warnings: string[] = [];
   const idx = new SymbolIndex();
   if (D.aliases) idx.aliases = D.aliases(files);
+  if (D.fileScope)
+    for (const f of files) {
+      const s = D.fileScope(f.text);
+      if (s.pkg !== undefined) idx.packages.set(f.path, s.pkg);
+      idx.imports.set(f.path, s.imports);
+    }
   const pending: PendingMember[] = [];
   /** menciones de tipos a resolver al final (cuando ya se conocen todos los tipos) */
   const mentions: Array<{ owner: string; text: string; file: string; line: number; kind: 'uses' | 'extends' | 'implements' }> = [];

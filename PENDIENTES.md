@@ -98,7 +98,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 ### Java
 - [x] Distinguir sobrecargas por número de argumentos (por tipo: pendiente, requiere inferir el tipo de cada argumento).
 - [x] Clases anónimas y lambdas: sus llamadas cuentan desde el método que las contiene; referencias `this::m`, `Tipo::m`, `Tipo::new` son llamadas.
-- [ ] Resolver imports entre paquetes cuando hay clases con el mismo nombre.
+- [x] Resolver imports entre paquetes cuando hay clases con el mismo nombre (import explícito, luego el mismo paquete).
 
 ### Go
 - [ ] Analizar el módulo completo (`go.mod`) y seguir llamadas entre paquetes propios (`pkg.Func()`).
