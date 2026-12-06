@@ -108,6 +108,7 @@ export function analyzePowerShell(files: SourceFile[]): CodeGraph {
   const idx = new SymbolIndex();
   const bodies: Body[] = [];
   const funcs = new Map<string, CodeNode>(); // nombre en minúsculas -> función
+  const allFuncs = new Map<string, CodeNode[]>(); // todas las definiciones de cada nombre
   const modules: Array<{ node: CodeNode; ft: FileText; lines: number[] }> = [];
   const mentions: Array<{ owner: string; text: string; file: string; line: number }> = [];
 
@@ -125,6 +126,7 @@ export function analyzePowerShell(files: SourceFile[]): CodeGraph {
         const name = mm[3].replace(/^(script|global|local|private):/i, '');
         const node = g.add(ft, { name, kind: 'function', start, end: close + 1, signature: `${mm[2].toLowerCase()} ${name}`, exported: true });
         funcs.set(name.toLowerCase(), node);
+        allFuncs.set(name.toLowerCase(), [...(allFuncs.get(name.toLowerCase()) ?? []), node]);
         idx.nodes.set(node.id, node);
         idx.addFunction(node);
         const param = /^\s*(?:\[[^\]]*\]\s*)*param\s*\(/i.exec(m.slice(open + 1, close));
@@ -217,21 +219,74 @@ export function analyzePowerShell(files: SourceFile[]): CodeGraph {
   idx.finalize();
   for (const mt of mentions) addTypeMentions(idx, g.edges, mt.owner, mt.text.replace(/[[\]]/g, ' '), mt.file, mt.line);
 
+  // Módulos: `Import-Module ./Orders` / `using module Orders` (-> Orders.psm1) y `. ./lib.ps1` (dot-source).
+  // Si un nombre está definido en varios archivos gana el del mismo archivo, luego el de los archivos cargados
+  // (directa o indirectamente) y luego cualquiera exportado. En un .psm1 con `Export-ModuleMember -Function a, b`
+  // las demás funciones son privadas: no se ven desde otros archivos.
+  const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
+  const baseOf = (p: string) => norm(p).split('/').pop()!.replace(/\.(ps1|psm1|psd1)$/, '');
+  const loads = new Map<string, Set<string>>();
+  const privateIds = new Set<string>();
+  for (const f of files) {
+    const src = f.text.replace(/<#[\s\S]*?#>/g, '').replace(/(^|\s)#.*$/gm, '$1');
+    const set = new Set<string>();
+    for (const m of src.matchAll(/(?:^|[;{(])[ \t]*(?:Import-Module|ipmo|using[ \t]+module|\.)[ \t]+(?:-Name[ \t]+)?["']?([^\s"';|)]+)/gim)) {
+      const want = baseOf(m[1].replace(/\$\w+[\\/]?|\$\([^)]*\)[\\/]?/g, ''));
+      const hit = files.find((o) => o !== f && baseOf(o.path) === want);
+      if (hit) set.add(hit.path);
+    }
+    loads.set(f.path, set);
+    const exp = /\bExport-ModuleMember\b[^\n]*?-Function[ \t]+((?:(?![ \t]-[A-Za-z])[^\n])+)/i.exec(src);
+    if (exp && /\.psm1$/i.test(f.path)) {
+      const names = new Set(exp[1].split(/[\s,'"@()]+/).filter(Boolean).map((x) => x.toLowerCase()));
+      if (!names.has('*'))
+        for (const n of allFuncs.values())
+          for (const fn of n)
+            if (fn.file === f.path && !names.has(fn.name.toLowerCase())) {
+              privateIds.add(fn.id);
+              fn.exported = false;
+            }
+    }
+  }
+  const reach = new Map<string, Set<string>>();
+  const reachOf = (file: string) => {
+    let seen = reach.get(file);
+    if (seen) return seen;
+    seen = new Set<string>();
+    const stack = [...(loads.get(file) ?? [])];
+    while (stack.length) {
+      const x = stack.pop()!;
+      if (seen.has(x)) continue;
+      seen.add(x);
+      stack.push(...(loads.get(x) ?? []));
+    }
+    reach.set(file, seen);
+    return seen;
+  };
+  const pickFn = (lower: string, file: string): CodeNode | undefined => {
+    const all = allFuncs.get(lower);
+    if (!all) return undefined;
+    const same = all.find((n) => n.file === file);
+    if (same) return same;
+    const visible = all.filter((n) => !privateIds.has(n.id));
+    return visible.find((n) => reachOf(file).has(n.file)) ?? visible[0];
+  };
+
   const scan = (owner: CodeNode, ft: FileText, start: number, end: number, params: string, type?: TypeInfo) => {
     const raw = ft.masked.slice(start, end);
     // funciones como comandos
-    for (const [lower, target] of funcs)
-      for (const p of commandCallsPs(raw, lower)) g.edge(owner.id, target.id, 'call', g.line(ft, start + p));
+    for (const lower of funcs.keys())
+      for (const p of commandCallsPs(raw, lower)) g.edge(owner.id, pickFn(lower, ft.file)!.id, 'call', g.line(ft, start + p));
     // llamadas indirectas con el nombre escrito tal cual: `& 'Get-Order'`, `Invoke-Expression "Get-Order -Id 1"`,
     // `$f = 'Get-Order'` / `${function:Get-Order}` / `Get-Command Get-Order` y luego `& $f`, `$f.Invoke()`
     const src = ft.src.slice(start, end);
     const fnVars = new Map<string, CodeNode>();
     for (const m of src.matchAll(/\$([A-Za-z_]\w*)\s*=\s*(?:(['"])\s*([\w\-:]+)\s*\2|\$\{function:([\w\-:]+)\}|(?:Get-Command|gcm)\s+(?:-Name\s+)?['"]?([\w\-:]+))/gi)) {
-      const t = funcs.get((m[3] ?? m[4] ?? m[5]).toLowerCase());
+      const t = pickFn((m[3] ?? m[4] ?? m[5]).toLowerCase(), ft.file);
       if (t) fnVars.set(m[1].toLowerCase(), t);
     }
     for (const m of src.matchAll(/(?:(?:^|[;|({=\s])[&.]|\b(?:Invoke-Expression|iex)\b)\s*(['"])\s*([\w\-:]+)/gim)) {
-      const t = funcs.get(m[2].toLowerCase());
+      const t = pickFn(m[2].toLowerCase(), ft.file);
       if (t) g.edge(owner.id, t.id, 'call', g.line(ft, start + m.index));
     }
     for (const m of src.matchAll(/(?:(?:^|[;|({=\s])[&.]\s*\$([A-Za-z_]\w*)|\$([A-Za-z_]\w*)\.Invoke\s*\(|\b(?:Invoke-Command|icm|Start-Job)\b[^\n|;]*?-ScriptBlock\s+\$([A-Za-z_]\w*))/gim)) {

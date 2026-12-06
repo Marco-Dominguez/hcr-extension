@@ -130,7 +130,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 
 ### PowerShell
 - [x] Llamadas indirectas con el nombre escrito tal cual: `& 'Get-Order'`, `Invoke-Expression "Save-Order …"`, y variables con `'Nombre'`, `${function:Nombre}` o `Get-Command Nombre` usadas con `& $f`, `$f.Invoke()` o `Invoke-Command -ScriptBlock $f`. Los nombres armados al ejecutar siguen sin resolverse.
-- [ ] Módulos (`Import-Module`, `.psm1` con `Export-ModuleMember`): las funciones se buscan por nombre en todos los archivos.
+- [x] Módulos: `Import-Module` / `using module` / dot-source (`. ./lib.ps1`) deciden qué definición se usa cuando un nombre está en varios archivos; en un `.psm1` con `Export-ModuleMember -Function …` las demás funciones son privadas (no se ven desde fuera y se marcan como no exportadas).
 - [ ] Variables sin tipo explícito: `$x.Metodo()` solo se resuelve si `$x` viene de `[Tipo]::new()`, `New-Object` o un parámetro `[Tipo]$x`.
 - [x] Un nombre de función usado como argumento (`Write-Host Get-Order`, `Get-Help Save-Order`) no cuenta como llamada: solo la posición de comando (inicio, `|`, `(`, `=`, `{`…). Cubierto con un caso de prueba.
 
