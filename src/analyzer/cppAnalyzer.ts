@@ -7,7 +7,9 @@
  *   archivos analizados (p. ej. virtual puro) se muestra con su declaración.
  * - Llamadas con `.`, `->` y `::`; tipos de receptores desde campos, parámetros, locales
  *   (`Foo f(...)`, `auto f = Foo(...)`, `new Foo`, `std::make_unique<Foo>`) y `for (auto& x : lista)`.
- * - El preprocesador se ignora: `#include`, `#define` y macros no se expanden.
+ * - Preprocesador: las macros con parámetros (`#define F(x) …`) son bloques que se llaman como funciones; una
+ *   macro que define una función o clase con `##` crea ese bloque en cada invocación suelta. Las ramas de
+ *   `#ifdef … #else` se leen todas salvo que desbalanceen las llaves (entonces solo la primera); `#if 0` se omite.
  */
 import { FileText, GraphBuilder, fileText } from './graphBuilder';
 import { maskBraces } from './declScanner';
@@ -16,8 +18,78 @@ import { CodeGraph, CodeNode, SourceFile } from './model';
 
 /** Comentarios, strings y chars en blanco; las líneas del preprocesador (con sus continuaciones) también. */
 export function maskCpp(src: string): string {
-  const m = maskBraces(src, { charLiterals: true });
+  const m = pruneConditionals(maskBraces(src, { charLiterals: true }));
   return m.replace(/(^|\n)([ \t]*#(?:[^\n]*\\\n)*[^\n]*)/g, (_s, nl: string, line: string) => nl + blank(line));
+}
+
+/**
+ * `#if/#ifdef … #elif/#else … #endif`: se analizan todas las ramas, salvo que la primera deje las llaves
+ * desbalanceadas (`#ifdef X if (a) { #else if (b) { #endif`) o que las ramas no cuadren entre sí: entonces solo
+ * queda la primera. `#if 0` se trata como código comentado.
+ */
+function pruneConditionals(m: string): string {
+  const lines = m.split('\n');
+  type Branch = { from: number; to: number; dead: boolean };
+  const stack: Branch[][] = [];
+  const kill: Array<[number, number]> = [];
+  const balance = (b: Branch) => {
+    let n = 0;
+    for (let i = b.from; i < b.to; i++) for (const c of lines[i]) n += c === '{' ? 1 : c === '}' ? -1 : 0;
+    return n;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const d = /^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)\b(.*)$/.exec(lines[i]);
+    if (!d) continue;
+    const kw = d[1];
+    if (kw.startsWith('if')) stack.push([{ from: i + 1, to: -1, dead: kw === 'if' && /^\s*0\s*$/.test(d[2]) }]);
+    else if (stack.length) {
+      const frame = stack[stack.length - 1];
+      frame[frame.length - 1].to = i;
+      if (kw !== 'endif') frame.push({ from: i + 1, to: -1, dead: false });
+      else {
+        stack.pop();
+        for (const b of frame) if (b.dead) kill.push([b.from, b.to]);
+        const live = frame.filter((b) => !b.dead);
+        if (live.length > 1) {
+          const first = balance(live[0]);
+          if (first !== 0 || live.some((b) => balance(b) !== first)) for (const b of live.slice(1)) kill.push([b.from, b.to]);
+        }
+      }
+    }
+  }
+  for (const [a, b] of kill) for (let i = a; i < b; i++) lines[i] = blank(lines[i]);
+  return lines.join('\n');
+}
+
+interface MacroDecl {
+  name: string;
+  params: string[];
+  ft: FileText;
+  start: number;
+  end: number;
+  bodyStart: number;
+  body: string;
+}
+
+/** `#define NOMBRE(a, b) cuerpo` (con continuaciones `\`) de un archivo, sobre el texto sin comentarios ni strings. */
+function functionMacros(src: string): Array<{ name: string; params: string[]; start: number; end: number; bodyStart: number; body: string }> {
+  const m = maskBraces(src, { charLiterals: true });
+  const out: Array<{ name: string; params: string[]; start: number; end: number; bodyStart: number; body: string }> = [];
+  const re = /(^|\n)([ \t]*#[ \t]*define[ \t]+)([A-Za-z_]\w*)\(([^)]*)\)((?:[^\n]*\\\n)*[^\n]*)/g;
+  let dm: RegExpExecArray | null;
+  while ((dm = re.exec(m))) {
+    const start = dm.index + dm[1].length;
+    const bodyStart = dm.index + dm[0].length - dm[5].length;
+    out.push({
+      name: dm[3],
+      params: dm[4].split(',').map((p) => p.trim()).filter(Boolean),
+      start,
+      end: dm.index + dm[0].length,
+      bodyStart,
+      body: dm[5].replace(/\\\n/g, ' \n'),
+    });
+  }
+  return out;
 }
 
 const CONTROL = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'sizeof', 'alignof', 'decltype', 'static_assert', 'defined', 'do', 'else']);
@@ -176,10 +248,52 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     }
   };
 
-  for (const f of files) {
-    const ft = fileText(f, maskCpp);
+  // macros con parámetros: se dibujan como bloques; una invocación suelta fuera de funciones
+  // (`DEFINE_GETTER(width)`) se borra para que no se pegue a la cabecera siguiente
+  const macros: MacroDecl[] = [];
+  const invocations: Array<{ macro: string; args: string[]; ft: FileText; start: number; end: number }> = [];
+  const rawMacros = files.map((f) => functionMacros(f.text.replace(/\r\n?/g, '\n')));
+  const macroNames = new Set(rawMacros.flat().map((d) => d.name));
+  files.forEach((f, fi) => {
+    const found: Array<{ macro: string; args: string[]; start: number; end: number }> = [];
+    const ft = fileText(f, (src) => {
+      let m = maskCpp(src);
+      if (!macroNames.size) return m;
+      // ¿qué llaves abiertas son de namespace/clase (ámbito de declaraciones)?
+      const declScope: boolean[] = [];
+      let segStart = 0;
+      const atDeclLevel = new Uint8Array(m.length + 1);
+      for (let i = 0; i < m.length; i++) {
+        const c = m[i];
+        atDeclLevel[i] = declScope.every(Boolean) ? 1 : 0;
+        if (c === '{') {
+          declScope.push(/\b(namespace|class|struct|union|extern)\b/.test(m.slice(segStart, i)));
+          segStart = i + 1;
+        } else if (c === '}') {
+          declScope.pop();
+          segStart = i + 1;
+        } else if (c === ';') segStart = i + 1;
+      }
+      const re = /(^|\n)([ \t]*)([A-Za-z_]\w*)[ \t]*\(/g;
+      let im: RegExpExecArray | null;
+      while ((im = re.exec(m))) {
+        const start = im.index + im[1].length + im[2].length;
+        if (!macroNames.has(im[3]) || !atDeclLevel[start]) continue;
+        const open = im.index + im[0].length - 1;
+        const close = matchClose(m, open);
+        const tail = /^[ \t]*;?[ \t]*(?=\n|$)/.exec(m.slice(close + 1));
+        if (!tail) continue;
+        const end = close + 1 + tail[0].length;
+        found.push({ macro: im[3], args: splitTopLevel(src.slice(open + 1, close)).map((a) => a.trim()), start, end });
+        m = m.slice(0, start) + blank(m.slice(start, end)) + m.slice(end);
+        re.lastIndex = end;
+      }
+      return m;
+    });
+    for (const d of rawMacros[fi]) macros.push({ ...d, ft });
+    for (const inv of found) invocations.push({ ...inv, ft });
     scanScope(ft, 0, ft.masked.length);
-  }
+  });
 
   // --- tipos
   for (const t of types) {
@@ -223,6 +337,60 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       else type.methods.set(name, [...(type.methods.get(name) ?? []), node.id]);
     } else idx.addFunction(node);
     pending.push({ node, f, type });
+  }
+
+  // --- macros con parámetros (y lo que generan al invocarse)
+  const macroNodes: Array<{ node: CodeNode; d: MacroDecl }> = [];
+  const macroByName = new Map<string, CodeNode>();
+  for (const d of macros) {
+    const node = g.add(d.ft, {
+      name: d.name,
+      kind: 'function',
+      start: d.start,
+      end: d.end,
+      signature: `#define ${d.name}(${d.params.join(', ')})`,
+      exported: true,
+    });
+    idx.nodes.set(node.id, node);
+    if (!idx.functions.has(d.name)) idx.addFunction(node);
+    if (!macroByName.has(d.name)) macroByName.set(d.name, node);
+    macroNodes.push({ node, d });
+  }
+  const generatedUses: Array<{ from: string; to: string; line: number }> = [];
+  for (const inv of invocations) {
+    const macroNode = macroByName.get(inv.macro);
+    const d = macros.find((x) => x.name === inv.macro);
+    if (!macroNode || !d) continue;
+    const subst = (tpl: string) =>
+      tpl
+        .split(/\s*##\s*/)
+        .map((p) => {
+          const k = d.params.indexOf(p);
+          return k >= 0 ? inv.args[k] ?? '' : p;
+        })
+        .join('');
+    const hasParam = (tpl: string) => tpl.split(/\s*##\s*/).some((p) => d.params.includes(p));
+    const genRe = /\b(class|struct)\s+((?:\w|\s*##\s*)+?)\s*(?=[:{])|((?:\w|\s*##\s*)+?)\s*\([^()]*\)\s*(?:const\s*)?\{/g;
+    let gm: RegExpExecArray | null;
+    while ((gm = genRe.exec(d.body))) {
+      const tpl = (gm[2] ?? gm[3]).trim();
+      if (!hasParam(tpl)) continue;
+      const name = subst(tpl);
+      if (!/^[A-Za-z_]\w*$/.test(name) || CONTROL.has(name)) continue;
+      const isType = !!gm[1];
+      const node = g.add(inv.ft, {
+        name,
+        kind: isType ? (gm[1] === 'class' ? 'class' : 'struct') : 'function',
+        start: inv.start,
+        end: inv.end,
+        signature: inv.ft.src.slice(inv.start, inv.end).trim(),
+        exported: true,
+      });
+      idx.nodes.set(node.id, node);
+      if (isType) idx.addType({ node, bases: [], fields: new Map(), methods: new Map() });
+      else idx.addFunction(node);
+      generatedUses.push({ from: node.id, to: macroNode.id, line: node.line });
+    }
   }
 
   // --- métodos declarados y no definidos (virtuales puros, o definidos en archivos no analizados)
@@ -318,6 +486,16 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
       for (const r of resolveCall(idx, ctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
     }
   }
+  // cuerpos de las macros: llamadas a funciones (y a otras macros); los parámetros y `a##b` no cuentan
+  for (const { node, d } of macroNodes) {
+    const body = d.body.replace(/\w*\s*##\s*\w*/g, (s) => ' '.repeat(s.length)).replace(/->/g, '. ').replace(/::/g, '. ');
+    const ctx = { ownerId: node.id, locals: new Map<string, string>(), selfWords: ['this'], file: d.ft.file };
+    for (const c of findCalls(body, d.bodyStart, { newKeyword: true })) {
+      if (CONTROL.has(c.name) || (c.chain.length === 0 && d.params.includes(c.name))) continue;
+      for (const r of resolveCall(idx, ctx, c)) if (r.id !== node.id) g.edge(node.id, r.id, r.kind, g.line(d.ft, c.pos));
+    }
+  }
+  for (const u of generatedUses) g.edge(u.from, u.to, 'uses', u.line);
   return g.result(files);
 }
 

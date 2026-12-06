@@ -188,7 +188,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Al analizar juntos `.sql` y código de otro lenguaje, los strings con SQL de cada función (`"SELECT … FROM orders"`, `"""DELETE FROM …"""`, `"CALL p()"`, o solo `"usp_close_month"`) apuntan a las tablas y procedimientos que nombran. Los ORMs (Entity Framework, Hibernate, ActiveRecord) generan el SQL al ejecutar: no se siguen.
 
 ### C / C++
-- [ ] Sin preprocesador: `#define`, macros que generan funciones/clases e `#ifdef` (se analizan ambas ramas) no se expanden.
+- [x] Preprocesador: cada `#define F(x) …` con parámetros es un bloque «F» (sus invocaciones son llamadas y su cuerpo llama a lo que use); una macro que define una función o clase con `##` (`int get_##f() {…}`) crea ese bloque en cada invocación suelta (`DEFINE_GETTER(width)` → `get_width`, que usa la macro). En `#ifdef … #else … #endif` se leen todas las ramas salvo que desbalanceen las llaves (entonces solo la primera); `#if 0` se omite. Las macros sin parámetros (`#define MAX 10`) no se expanden.
 - [ ] Plantillas: `template<class T>` se lee como clase/función normal; las especializaciones y llamadas a través de `T` no se resuelven.
 - [ ] Sobrecargas (mismo nombre, distintos parámetros) y operadores sobrecargados apuntan al primero con ese nombre.
 - [ ] `auto` solo se infiere de `Tipo(...)`, `new Tipo`, `make_unique/make_shared<Tipo>` o funciones del proyecto; iteradores y lambdas pierden el tipo.
