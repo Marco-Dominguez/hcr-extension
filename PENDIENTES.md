@@ -28,8 +28,7 @@ Actualizado el 2026-12-06 (noche): todo lo implementable está hecho, empaquetad
 - ✔ Sección 2 completa: todos los lenguajes, incluidos SQL, C/C++ y Scala; un commit `[Feat]: …` y un caso de prueba
   por punto. Las limitaciones que quedan están anotadas junto a cada punto; la sección 3 es lo no resoluble.
 - ✔ Sección 4 completa (pruebas separadas).
-- ▶ **Único pendiente: sección 5**, la verificación manual dentro de VS Code de `Ctrl+F` en la vista y del ancho de
-  las tarjetas con la fuente del editor.
+- ✔ Sección 5 completa, incluida la verificación manual en VS Code. **No queda nada pendiente.**
 - Flujo para cambios nuevos: un commit `[Feat]: …` por punto (en inglés, desde la terminal, con la línea
   `Co-Authored-By`), marcando `[x]` en el mismo commit; al terminar, `npm run package` y
   `code --install-extension horizontal-code-reader-0.1.0.vsix --force`, y **detenerse a esperar instrucciones**.
@@ -221,7 +220,7 @@ Lo más que se puede hacer es mostrar todas las opciones posibles, como ya ocurr
 
 ## 5. Otros pendientes de la vista
 
-- [ ] Verificar dentro de VS Code que `Ctrl+F` llega al webview y que el ancho de las tarjetas usa la fuente del editor.
+- [x] Verificado en VS Code (2026-12-06): `Ctrl+F`, `/` y el botón Buscar abren la búsqueda de la vista; la búsqueda mira también el contenedor y la firma (`OrderService` encuentra sus métodos aunque solo se abra el .cpp). El ancho de las tarjetas crece con la fuente del editor (el tope `hrc.maxBlockWidth` se escala), y alternar texto/historia ya no da «Webview is disposed».
 - [x] Contribución a la barra de estado (archivo actual / modo de análisis).
 - [x] Colores de sintaxis tomados del tema activo (scopes TextMate del JSON del tema; si no se puede leer, paleta Dark+/Light+).
 - [x] Lenguajes que faltan: ver la sección 0 (todos hechos).
