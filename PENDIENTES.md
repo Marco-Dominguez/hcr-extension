@@ -21,22 +21,19 @@ Al terminar los pendientes, detenerse y esperar instrucciones.
 
 ### Estado actual (para retomar)
 
-Sesión detenida al ~85 % del límite de 5 horas (2026-12-06) para dejar margen; continuar desde aquí.
+Actualizado el 2026-12-06 (noche): todo lo implementable está hecho, empaquetado e instalado.
 
 - ✔ Todos los lenguajes de la sección 0 están hechos y commiteados.
 - ✔ Sección 1 completa (`src/lsp.ts`: jerarquía de llamadas, ir a definición, símbolos, reintentos, progreso, caché).
-- ✔ Sección 4 completa (pruebas separadas) y sección 5 salvo la verificación manual de `Ctrl+F` dentro de VS Code.
-- ▶ **Siguiente: sección 2**, los puntos que siguen sin marcar (`- [ ]`), de arriba abajo, **un commit `[Feat]: …` por punto**
-  (en inglés, desde la terminal, con la línea `Co-Authored-By`), marcando `[x]` en el mismo commit.
-  Ya hechos en la sección 2: sobrecargas (Java/C#), goroutines/defer, alias y traits de PHP, extensiones de Dart,
-  `@property` de Python, interfaz → implementaciones (Kotlin/Swift/Rust/C++), constructor primario de Kotlin/Scala,
-  `&:simbolo` de Ruby.
-  Los puntos que no tengan solución razonable (p. ej. «unir con resolvers del backend») se dejan anotados con el motivo.
-  Avance (2026-12-06, noche): **sección 2 terminada** (todos los lenguajes, incluidos SQL, C/C++ y Scala); empaquetada e
-  instalada. Queda solo la verificación manual de la sección 5.
-  Ojo: la herramienta Bash colapsa `\\` incluso en heredocs; escribir código con regex con Write/Edit, no con scripts.
-- Al terminar los pendientes: `npm run package` y `code --install-extension horizontal-code-reader-0.1.0.vsix --force`,
-  y **detenerse a esperar instrucciones**.
+- ✔ Sección 2 completa: todos los lenguajes, incluidos SQL, C/C++ y Scala; un commit `[Feat]: …` y un caso de prueba
+  por punto. Las limitaciones que quedan están anotadas junto a cada punto; la sección 3 es lo no resoluble.
+- ✔ Sección 4 completa (pruebas separadas).
+- ▶ **Único pendiente: sección 5**, la verificación manual dentro de VS Code de `Ctrl+F` en la vista y del ancho de
+  las tarjetas con la fuente del editor.
+- Flujo para cambios nuevos: un commit `[Feat]: …` por punto (en inglés, desde la terminal, con la línea
+  `Co-Authored-By`), marcando `[x]` en el mismo commit; al terminar, `npm run package` y
+  `code --install-extension horizontal-code-reader-0.1.0.vsix --force`, y **detenerse a esperar instrucciones**.
+- Ojo: la herramienta Bash colapsa `\\` incluso en heredocs; escribir código con regex con Write/Edit, no con scripts.
 - Pruebas: `npm test` (muestras en `samples/` con `src/test/checks/`, casos en línea en `src/test/cases/`).
   Un caso nuevo = un archivo en `src/test/cases/` registrado en `cases/index.ts`.
 - Ojo al editar con scripts: `print`, `get`, `set`… están en `NOT_CALLS` de `heuristic.ts` (no cuentan como llamadas);
