@@ -388,5 +388,33 @@ console.log('\n=== PHP: traits ===');
   expectEdge(g, 'Order.pay', 'Loggable.log', 'call');
 }
 
+console.log('\n=== Dart: métodos de extensión ===');
+{
+  const g = analyze([
+    {
+      path: 'e.dart',
+      text: `class Order {
+  List<int> items = [];
+}
+
+class Cart {
+  double grandTotal() => 0;
+}
+
+extension OrderTotals on Order {
+  double grandTotal() => items.length * 1.0;
+}
+
+class Checkout {
+  final Order order;
+  Checkout(this.order);
+  double pay() => order.grandTotal();
+}`,
+    },
+  ]);
+  expectEdge(g, 'Checkout.pay', 'OrderTotals.grandTotal', 'call');
+  expectNoEdge(g, 'Checkout.pay', 'Cart.grandTotal', 'call');
+}
+
 console.log(failed ? `\n${failed} verificaciones fallaron` : '\nTodas las verificaciones pasaron');
 process.exit(failed ? 1 : 0);

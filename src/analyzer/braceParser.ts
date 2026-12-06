@@ -191,6 +191,14 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
   }
   if (D.moduleNode) for (const [file, l] of loose) addModuleNode(file, l.fc, l.ranges);
   idx.finalize();
+  // `extension X on Order { … }` (Dart): sus métodos se resuelven también desde Order
+  for (const list of idx.types.values())
+    for (const ext of list) {
+      if (!/^\s*extension\b/.test(ext.node.signature)) continue;
+      const target = idx.type(ext.bases[0], ext.node.file);
+      if (!target) continue;
+      for (const [name, ids] of ext.methods) if (!target.methods.has(name)) target.methods.set(name, ids);
+    }
 
   function code(fc: FileCtx, start: number, end: number): string {
     const ls = fc.src.lastIndexOf('\n', start - 1) + 1;
