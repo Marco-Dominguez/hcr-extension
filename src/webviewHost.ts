@@ -45,7 +45,8 @@ export function postGraph(
 ) {
   const cfg = getConfig();
   recordStatus(webview, graph, meta);
-  void webview.postMessage({
+  // la vista puede haberse cerrado mientras se refinaba el grafo: postMessage lanzaría «Webview is disposed»
+  safePost(webview, {
     type: 'graph',
     graph,
     meta: {
@@ -54,6 +55,15 @@ export function postGraph(
     },
     focusLine,
   });
+}
+
+/** postMessage que no falla si la vista ya se cerró. */
+export function safePost(webview: vscode.Webview, msg: unknown) {
+  try {
+    webview.postMessage(msg).then(undefined, () => undefined);
+  } catch {
+    // vista cerrada
+  }
 }
 
 /**

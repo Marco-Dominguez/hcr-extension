@@ -34,10 +34,12 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     const filePath = document.uri.scheme === 'file' ? document.uri.fsPath : document.uri.toString();
 
     let seq = 0;
+    let disposed = false;
     const update = (focusLine?: number) => {
+      if (disposed) return;
       const graph = analyze([{ path: filePath, text: document.getText(), language: languageFor(document) }]);
       const mine = ++seq;
-      void postGraphRefined(panel.webview, graph, { title: fileName, mode: 'file' }, () => mine === seq && document.uri.scheme === 'file' && !document.isDirty, focusLine);
+      void postGraphRefined(panel.webview, graph, { title: fileName, mode: 'file' }, () => !disposed && mine === seq && document.uri.scheme === 'file' && !document.isDirty, focusLine);
     };
 
     let timer: NodeJS.Timeout | undefined;
@@ -83,6 +85,8 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
     ];
 
     panel.onDidDispose(() => {
+      disposed = true;
+      seq++;
       setActiveView(panel.webview, false);
       if (timer) clearTimeout(timer);
       subs.forEach((s) => s.dispose());

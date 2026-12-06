@@ -435,8 +435,9 @@ export function analyzeCpp(files: SourceFile[]): CodeGraph {
     const name = f.isCtor && type ? 'constructor' : f.display ?? f.name;
     const node = g.add(f.ft, {
       name,
-      label: type ? `${type.node.label}::${name}` : name,
-      kind: f.isCtor && type ? 'constructor' : type ? 'method' : 'function',
+      // `void A::f() {}` con A declarada en un archivo no analizado (p. ej. solo el .cpp): conserva `A::f`
+      label: type ? `${type.node.label}::${name}` : f.owner && !f.display ? `${f.owner}::${name}` : name,
+      kind: f.isCtor && type ? 'constructor' : type || (f.owner && !f.display) ? 'method' : 'function',
       start: f.start,
       end: f.end,
       parent: type?.node.id,

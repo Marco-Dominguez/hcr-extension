@@ -425,12 +425,16 @@
     const noW = Math.ceil(digits * charW + 6);
     const maxLines = meta.config.codeLinesPerBlock || 18;
     const fixed = 2 + noW + 12 + 14 + (raw.length > maxLines ? 8 : 0);
-    const maxW = Math.max(MIN_W + 40, meta.config.maxBlockWidth || 640);
+    // hrc.maxBlockWidth está pensado para la fuente por defecto (~7.7 px por carácter): con una fuente mayor, el
+    // tope y el mínimo crecen en proporción para que quepan las mismas columnas
+    const fontScale = Math.max(1, charW / 7.7);
+    const minW = Math.round(MIN_W * fontScale);
+    const maxW = Math.round(Math.max(MIN_W + 40, meta.config.maxBlockWidth || 640) * fontScale);
     const limit = Math.max(20, Math.floor((maxW - fixed) / charW));
     const longest = raw.reduce((m, l) => Math.max(m, l.length), 0);
     const step = stepOf.get(n.id);
     const headNeed = 120 + (n.label.length + (step ? 3 : 0)) * charW * 1.05 + (KIND_LABEL[n.kind] || '').length * 6.5;
-    const width = Math.round(Math.min(maxW, Math.max(MIN_W, fixed + longest * charW + 2, Math.min(headNeed, maxW))));
+    const width = Math.round(Math.min(maxW, Math.max(minW, fixed + longest * charW + 2, Math.min(headNeed, maxW))));
     const wrapped = longest > limit;
     const marks = edgeLines(n, raw.length);
     const rows = raw
@@ -1439,7 +1443,9 @@
       el.querySelectorAll('.ln.qhit').forEach((x) => x.classList.remove('qhit'));
       if (!q || el.classList.contains('hidden')) continue;
       const n = nodeById.get(id);
-      const hay = (n.label + ' ' + baseName(n.file) + ' ' + (KIND_LABEL[n.kind] || '')).toLowerCase();
+      // nombre, contenedor, firma (`OrderService::processOrder(…)`), archivo y tipo de bloque
+      const parent = n.parent ? nodeById.get(n.parent)?.label || '' : '';
+      const hay = (n.label + ' ' + parent + ' ' + (n.signature || '') + ' ' + baseName(n.file) + ' ' + (KIND_LABEL[n.kind] || '')).toLowerCase();
       let hit = hay.includes(q);
       if (ui.inCode) {
         el.querySelectorAll('.ln').forEach((row) => {

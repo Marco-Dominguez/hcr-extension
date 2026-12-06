@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { StoryEditorProvider, VIEW_TYPE } from './storyEditor';
 import { StoryPanel } from './storyPanel';
 import { ALL_EXTENSIONS, COMPONENT_EXTENSIONS, LANGUAGES, LANGUAGE_IDS } from './analyzer';
-import { SUPPORTED_EXT, getConfig } from './webviewHost';
+import { SUPPORTED_EXT, getConfig, safePost } from './webviewHost';
 import { initStatusBar } from './statusBar';
 
 function supportedNames(): string {
@@ -71,12 +71,18 @@ async function toggleView(arg?: vscode.Uri) {
   const textTab = findTab(group, uri, 'text');
   const textDirty = textTab?.isDirty ?? false;
 
-  const existing = StoryEditorProvider.panels.get(uri.toString());
+  let existing = StoryEditorProvider.panels.get(uri.toString());
   if (existing) {
-    // ya abierta en algún grupo: traerla y enfocar la línea
-    existing.reveal(existing.viewColumn ?? group.viewColumn);
-    if (typeof line === 'number') void existing.webview.postMessage({ type: 'focusLine', line });
-  } else {
+    // ya abierta en algún grupo: traerla y enfocar la línea (si se cerró sin avisar, se abre de nuevo)
+    try {
+      existing.reveal(existing.viewColumn ?? group.viewColumn);
+      if (typeof line === 'number') safePost(existing.webview, { type: 'focusLine', line });
+    } catch {
+      StoryEditorProvider.panels.delete(uri.toString());
+      existing = undefined;
+    }
+  }
+  if (!existing) {
     StoryEditorProvider.pendingFocus.set(uri.toString(), line);
     await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE, { viewColumn: group.viewColumn, preview: false });
   }

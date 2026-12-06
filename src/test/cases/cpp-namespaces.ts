@@ -33,4 +33,8 @@ void standalone() { Logger x; x.write(); }
   expectNoEdge(g, 'Service::other', 'net::Logger::write', 'call');
   expectEdge(g, 'standalone', 'net::Logger::write', 'call');
   expectNoEdge(g, 'standalone', 'audit::Logger::write', 'call');
+
+  // solo el .cpp (la clase está en un .h que no se analiza): los métodos conservan `Clase::método`
+  const solo = analyze([{ path: 'shop.cpp', text: 'namespace shop {\nvoid OrderService::process() { reserve(); }\nvoid OrderService::reserve() {}\n}\n' }]);
+  check(solo.nodes.some((n) => n.label === 'OrderService::process'), 'sin la cabecera, el método se rotula OrderService::process');
 }
