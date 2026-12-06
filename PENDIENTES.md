@@ -177,7 +177,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Captures con argumentos (`&line_total(&1)`, `&Math.add_tax(&1, 1.16)`) y lo que se llama dentro de `fn … end` o en un pipe cuentan desde la función que los contiene (cubierto con un caso de prueba). Una función anónima guardada en una variable (`f.(x)`) no es un bloque, así que no hay a dónde apuntar.
 
 ### SQL
-- [ ] SQL dinámico (`EXEC('…')`, `sp_executesql`, `EXECUTE format(…)`) no se analiza: las tablas y procedimientos dentro del string no aparecen.
+- [x] SQL dinámico: el texto literal de `EXEC('…')`, `sp_executesql N'…'`, `EXECUTE '…'` / `EXECUTE format('…')` / `EXECUTE IMMEDIATE` y `PREPARE … FROM '…'` se lee como SQL (también varios literales unidos con `+`/`||`). Lo que se arma con variables (`'… FROM ' + @tabla`, `%I`) no se puede resolver.
 - [ ] Alias de tabla y CTE (`WITH x AS (…)`) no se dibujan; las tablas que no se crean en los archivos analizados (o en otra base) no tienen bloque.
 - [ ] Sinónimos, `search_path`/`USE db` y nombres con base de datos (`db.schema.tabla`) se resuelven solo por el último segmento.
 - [ ] Packages de Oracle (`CREATE PACKAGE BODY`) y `DELIMITER` de MySQL se tratan de forma aproximada (cada rutina interna no es un bloque propio).

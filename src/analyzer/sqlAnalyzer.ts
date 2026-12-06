@@ -162,7 +162,34 @@ export function analyzeSql(files: SourceFile[]): CodeGraph {
     }
   };
 
+  /**
+   * SQL dinámico: el texto de los strings literales que se ejecutan (`EXEC('…')`, `EXEC sp_executesql N'…'`,
+   * `EXECUTE '…'` / `EXECUTE format('…', …)`, `PREPARE s FROM '…'`) se lee como SQL. Las partes que se arman con
+   * variables (`'… FROM ' + @tabla`) no se pueden resolver.
+   */
+  const dynamicSql = (owner: string, ft: FileText, from: number, to: number, routinesToo: boolean) => {
+    const m = ft.masked.slice(from, to);
+    const re = /\b(?:EXEC(?:UTE)?\s*\(\s*|(?:EXEC(?:UTE)?\s+)?sp_executesql\s+|EXECUTE\s+(?:IMMEDIATE\s+)?(?:format\s*\(\s*)?|PREPARE\s+\w+\s+FROM\s+)(?=N?')/gi;
+    for (const dm of m.matchAll(re)) {
+      // literales seguidos, unidos con + o ||, hasta que la expresión termina
+      let p = from + (dm.index ?? 0) + dm[0].length;
+      for (;;) {
+        if (ft.src[p] === 'N' || ft.src[p] === 'n') p++;
+        if (ft.src[p] !== "'") break;
+        let q = p + 1;
+        while (q < to && !(ft.src[q] === "'" && ft.src[q + 1] !== "'")) q += ft.src[q] === "'" ? 2 : 1;
+        const lit = ft.src.slice(p + 1, q).replace(/''/g, "' ");
+        tableRef(owner, lit, p + 1, ft);
+        if (routinesToo) routineCalls(owner, lit, p + 1, ft);
+        const next = /^\s*(?:\+|\|\|)\s*(?:@?\w+\s*(?:\+|\|\|)\s*)?/.exec(ft.src.slice(q + 1, to));
+        if (!next) break;
+        p = q + 1 + next[0].length;
+      }
+    }
+  };
+
   for (const o of objs) {
+    if (o.kind !== 'table') dynamicSql(o.node.id, o.ft, o.bodyStart, o.end, true);
     const text = o.ft.masked.slice(o.bodyStart, o.end);
     if (o.kind === 'trigger') {
       // CREATE TRIGGER t {BEFORE|AFTER|INSTEAD OF} … ON tabla
