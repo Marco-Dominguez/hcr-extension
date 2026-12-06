@@ -4,6 +4,7 @@ import { StoryPanel } from './storyPanel';
 import { ALL_EXTENSIONS, COMPONENT_EXTENSIONS, LANGUAGES, LANGUAGE_IDS } from './analyzer';
 import { SUPPORTED_EXT, getConfig, safePost } from './webviewHost';
 import { initStatusBar } from './statusBar';
+import { DEPS_EXTENSIONS } from './dependencies';
 
 function supportedNames(): string {
   const names = [...LANGUAGE_IDS.map((l) => LANGUAGES[l].name), ...Object.values(COMPONENT_EXTENSIONS)];
@@ -12,9 +13,12 @@ function supportedNames(): string {
 
 export function activate(ctx: vscode.ExtensionContext) {
   initStatusBar(ctx);
+  // el menú «con dependencias» del explorador solo aparece en estas extensiones
+  void vscode.commands.executeCommand('setContext', 'hrc.depsExtensions', DEPS_EXTENSIONS);
   ctx.subscriptions.push(
     StoryEditorProvider.register(ctx),
     vscode.commands.registerCommand('hrc.toggleView', (uri?: vscode.Uri) => toggleView(uri)),
+    vscode.commands.registerCommand('hrc.visualizeWithDependencies', (uri?: vscode.Uri) => visualizeWithDependencies(uri)),
     vscode.commands.registerCommand('hrc.visualizeFolder', (uri?: vscode.Uri) => visualizeFolder(ctx, uri)),
     vscode.commands.registerCommand('hrc.visualizeFiles', (uri?: vscode.Uri, uris?: vscode.Uri[]) => visualizeFiles(ctx, uri, uris)),
     vscode.commands.registerCommand('hrc.visualizeWorkspace', () => visualizeWorkspace(ctx)),
@@ -90,6 +94,25 @@ async function toggleView(arg?: vscode.Uri) {
     const t = findTab(group, uri, 'text');
     if (t) await vscode.window.tabGroups.close(t, true);
   }
+}
+
+/** Explorador: abre la vista del archivo con las dependencias ya importadas (o las activa si ya está abierta). */
+async function visualizeWithDependencies(arg?: vscode.Uri) {
+  const uri = arg ?? vscode.window.activeTextEditor?.document.uri;
+  if (!uri) return;
+  const key = uri.toString();
+  const existing = StoryEditorProvider.panels.get(key);
+  if (existing) {
+    try {
+      existing.reveal(existing.viewColumn);
+      StoryEditorProvider.enableDeps.get(key)?.();
+      return;
+    } catch {
+      StoryEditorProvider.panels.delete(key);
+    }
+  }
+  StoryEditorProvider.pendingDeps.set(key, true);
+  await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE, { preview: false });
 }
 
 // ------------------------------------------------------------------ carpetas / archivos

@@ -133,7 +133,8 @@ export class StoryPanel {
 
 /**
  * Protobuf: sigue los `import "x/y.proto";` de los archivos abiertos y añade los importados (también los de ellos),
- * buscándolos junto al archivo que importa y en sus carpetas padre (raíces de proto típicas), hasta 100 archivos.
+ * buscándolos junto al archivo que importa y en sus carpetas padre (raíces de proto típicas) sin salir del workspace
+ * (sin workspace, solo junto al archivo), hasta 100 archivos.
  * Los que no están en el disco del proyecto (p. ej. `google/protobuf/*.proto`) se omiten.
  */
 async function followProtoImports(files: SourceFile[], decoder: { decode(b: Uint8Array): string }): Promise<void> {
@@ -160,7 +161,8 @@ async function followProtoImports(files: SourceFile[], decoder: { decode(b: Uint
           /* no está aquí: probar en la carpeta padre */
         }
         const parent = vscode.Uri.joinPath(dir, '..');
-        if (parent.toString() === dir.toString() || dir.toString() === root) break;
+        // sin carpeta de workspace solo se busca junto al archivo; con ella, nunca por encima de su raíz
+        if (!root || parent.toString() === dir.toString() || dir.toString() === root) break;
         dir = parent;
       }
     }

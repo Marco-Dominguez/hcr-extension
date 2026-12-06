@@ -1605,6 +1605,7 @@
   const toText = () => vscode.postMessage({ type: 'toggle', line: ui.selected ? nodeById.get(ui.selected)?.line : undefined });
   on('#toggleBtn', toText);
   on('#folderBtn', () => vscode.postMessage({ type: 'openFolder' }));
+  on('#depsBtn', () => { progress(true); vscode.postMessage({ type: 'importDeps' }); });
   on('#refreshBtn', () => {
     progress(true);
     vscode.postMessage({ type: 'refresh' });
@@ -1675,7 +1676,7 @@
       walk(-1);
     } else if (k === 'F12' && ui.selected) {
       ev.preventDefault();
-      if (meta.mode === 'file') toText();
+      if (meta.mode === 'file' && (!meta.mainFile || nodeById.get(ui.selected)?.file === meta.mainFile)) toText();
       else openNode(ui.selected);
     } else if (k === 'f' || k === 'F') fit();
     else if (k === '+' || k === '=') zoomCenter(1.2);
@@ -1751,6 +1752,10 @@
     document.body.dataset.mode = meta.mode;
     $('#toggleBtn').classList.toggle('hidden', meta.mode !== 'file');
     $('#folderBtn').classList.toggle('hidden', meta.mode !== 'file');
+    $('#depsBtn').classList.toggle('hidden', !(meta.mode === 'file' && meta.canImportDeps));
+    $('#depsBtn').setAttribute('aria-pressed', String(!!meta.withDeps));
+    $('#depsLabel').textContent = meta.withDeps ? 'Quitar dependencias' + (meta.depsCount ? ' (' + meta.depsCount + ')' : '') : 'Importar dependencias';
+    $('#depsBtn').title = meta.withDeps ? 'Volver a mostrar solo este archivo' : 'Traer lo que este archivo usa de los archivos que importa';
     $('#pasteBtn').classList.toggle('hidden', meta.mode !== 'paste');
     setPressed(crossBtn, showCross());
     setPressed(chainBtn, ui.chain);

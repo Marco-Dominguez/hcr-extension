@@ -214,6 +214,12 @@
         "icon": "$(type-hierarchy-sub)"
       },
       {
+        "command": "hrc.visualizeWithDependencies",
+        "title": "Visualizar como historia horizontal con dependencias",
+        "category": "HRC",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
         "command": "hrc.visualizeFiles",
         "title": "Visualizar archivos seleccionados como historia horizontal",
         "category": "HRC"
@@ -247,6 +253,11 @@
           "command": "hrc.visualizeFiles",
           "group": "navigation@90",
           "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|pyw|java|go|php|phtml|dart|sh|bash|zsh|ps1|psm1|graphql|gql|graphqls|proto|kt|kts|rb|rake|rs|ex|exs|swift|sql|psql|pgsql|scala|sc|cpp|cc|cxx|hpp|hh|hxx|h|c|vue|svelte|astro)$/"
+        },
+        {
+          "command": "hrc.visualizeWithDependencies",
+          "group": "navigation@91",
+          "when": "!explorerResourceIsFolder && resourceExtname in hrc.depsExtensions"
         }
       ],
       "editor/title/context": [
@@ -259,6 +270,10 @@
       "commandPalette": [
         {
           "command": "hrc.visualizeFiles",
+          "when": "false"
+        },
+        {
+          "command": "hrc.visualizeWithDependencies",
           "when": "false"
         }
       ]
@@ -305,6 +320,11 @@
           "type": "boolean",
           "default": false,
           "description": "Mostrar por defecto las flechas de 'usa tipo' desde funciones/métodos hacia interfaces y clases."
+        },
+        "hrc.askImportDependencies": {
+          "type": "boolean",
+          "default": true,
+          "description": "Al abrir la vista de un archivo C, C++ o protobuf que incluye otros archivos del proyecto, preguntar si importar sus dependencias."
         }
       }
     }

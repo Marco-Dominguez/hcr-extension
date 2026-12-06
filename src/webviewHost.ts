@@ -37,10 +37,22 @@ export function languageFor(doc: vscode.TextDocument): Language | undefined {
   return languageFromVscodeId(doc.languageId) ?? detectLanguage(doc.uri.path);
 }
 
+/** Datos de la vista que acompañan al grafo. */
+export interface ViewMeta {
+  title: string;
+  mode: 'file' | 'project' | 'paste';
+  /** Vista de archivo: se ofrece «Importar dependencias». */
+  canImportDeps?: boolean;
+  withDeps?: boolean;
+  depsCount?: number;
+  /** Archivo de la vista (los demás son dependencias). */
+  mainFile?: string;
+}
+
 export function postGraph(
   webview: vscode.Webview,
   graph: CodeGraph,
-  meta: { title: string; mode: 'file' | 'project' | 'paste' },
+  meta: ViewMeta,
   focusLine?: number,
 ) {
   const cfg = getConfig();
@@ -73,7 +85,7 @@ export function safePost(webview: vscode.Webview, msg: unknown) {
 export async function postGraphRefined(
   webview: vscode.Webview,
   graph: CodeGraph,
-  meta: { title: string; mode: 'file' | 'project' | 'paste' },
+  meta: ViewMeta,
   isCurrent: () => boolean,
   focusLine?: number,
 ) {

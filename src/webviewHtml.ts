@@ -31,6 +31,7 @@ const I = {
   up: '<path d="M8 13V3M4 7l4-4 4 4"/>',
   down: '<path d="M8 3v10M4 9l4 4 4-4"/>',
   close: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
+  deps: '<path d="M8 2v7M5 6l3 3 3-3"/><rect x="2" y="11" width="12" height="3" rx="1"/>',
   move: '<path d="M8 1.5v13M1.5 8h13M8 1.5 6 3.5M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1.5 8l2-2M1.5 8l2 2M14.5 8l-2-2M14.5 8l-2 2"/>',
 };
 export const icon = (name: keyof typeof I, size = 16) =>
@@ -56,6 +57,7 @@ ${p.styleTag}
     <button class="tb primary hidden" id="pasteBtn" title="Pegar código para analizar">${icon('paste')}<span>Pegar código</span></button>
     <span class="sep"></span>
     <button class="tb" id="findBtn" title="Buscar bloque (Ctrl+F o /)">${icon('search')}<span>Buscar</span></button>
+    <button class="tb toggle hidden" id="depsBtn" aria-pressed="false" title="Traer lo que este archivo usa de los archivos que importa">${icon('deps')}<span id="depsLabel">Importar dependencias</span></button>
     <div class="rel">
       <button class="tb" id="filesBtn" title="Filtrar por archivo">${icon('filter')}<span id="filesLabel">Archivos</span>${icon('chevron', 10)}</button>
       <div class="popover hidden" id="filesPop"></div>

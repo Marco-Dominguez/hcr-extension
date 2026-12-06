@@ -38,10 +38,12 @@ for (const lang of langs) {
   else check(false, `falta src/test/checks/${lang}.ts`);
 }
 
-for (const c of CASES) {
-  console.log(`\n=== ${c.title} ===`);
-  c.run();
-}
-
-console.log(state.failed ? `\n${state.failed} verificaciones fallaron` : '\nTodas las verificaciones pasaron');
-process.exit(state.failed ? 1 : 0);
+void (async () => {
+  for (const c of CASES) {
+    console.log(`\n=== ${c.title} ===`);
+    // algunos casos leen archivos (dependencias): se esperan en orden
+    await c.run();
+  }
+  console.log(state.failed ? `\n${state.failed} verificaciones fallaron` : '\nTodas las verificaciones pasaron');
+  process.exit(state.failed ? 1 : 0);
+})();

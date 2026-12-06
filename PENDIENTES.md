@@ -224,3 +224,11 @@ Lo más que se puede hacer es mostrar todas las opciones posibles, como ya ocurr
 - [x] Contribución a la barra de estado (archivo actual / modo de análisis).
 - [x] Colores de sintaxis tomados del tema activo (scopes TextMate del JSON del tema; si no se puede leer, paleta Dark+/Light+).
 - [x] Lenguajes que faltan: ver la sección 0 (todos hechos).
+- [x] «Importar dependencias» en la vista de un archivo (no es el comportamiento por defecto) — `src/dependencies.ts`:
+  - Botón junto a Buscar, solo en TS/JS (y Vue/Svelte/Astro), C/C++, protobuf y Rust; alterna con «Quitar dependencias (n)».
+  - Menú contextual del explorador «Visualizar como historia horizontal con dependencias» (mismas extensiones, clave `hrc.depsExtensions`).
+  - C, C++ y protobuf: al abrir la vista se pregunta si importar (solo si hay algo que importar); «No volver a preguntar» apaga `hrc.askImportDependencies`.
+  - Solo dependencias directas: TS imports relativos (1 nivel), `#include "…"` (2), `import "….proto"` (3), Rust `mod` / `use crate|super|self::` (1); máx. 40 archivos de ≤ 512 KB.
+  - Busca junto al archivo y hacia arriba sin salir de la carpeta del workspace (sin workspace, solo la carpeta del archivo); nunca hacia abajo.
+  - El grafo muestra el archivo completo y, de las dependencias, solo lo que usa directamente más sus contenedores; abrir un bloque importado abre su archivo.
+  - `followProtoImports` (vista de carpeta) tampoco sale del workspace; sin workspace solo busca junto al archivo.
