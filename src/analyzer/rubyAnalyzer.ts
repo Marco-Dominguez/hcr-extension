@@ -144,6 +144,13 @@ export function analyzeRuby(files: SourceFile[]): CodeGraph {
       idx.nodes.set(node.id, node);
       const info: TypeInfo = { node, bases: hm[3] ? [hm[3].split('::').pop()!] : [], fields: new Map(), methods: new Map() };
       if (hm[3]) g.edge(node.id, `?${hm[3]}`, 'extends'); // se resuelve abajo
+      // mixins: `include Loggable` / `extend Finders` / `prepend Audited` aportan sus métodos a la clase
+      for (const im of ft.masked.slice(b.start, b.end).matchAll(/(?:^|\n)[ \t]*(?:include|extend|prepend)\s+([A-Z][\w:]*(?:\s*,\s*[A-Z][\w:]*)*)/g))
+        for (const mod of im[1].split(',')) {
+          const mn = mod.trim().split('::').pop()!;
+          info.bases.push(mn);
+          g.edge(node.id, `?${mn}`, 'implements');
+        }
       infoOf.set(b, info);
       idx.addType(info);
     }
