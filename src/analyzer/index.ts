@@ -3,6 +3,7 @@ import { analyzeDart } from './dartAnalyzer';
 import { analyzeElixir } from './elixirAnalyzer';
 import { analyzeGo } from './goAnalyzer';
 import { addGraphqlResolvers } from './gqlResolvers';
+import { addGrpcImplementations } from './grpcLinks';
 import { analyzeGraphql } from './graphqlAnalyzer';
 import { analyzeJava } from './javaAnalyzer';
 import { analyzeKotlin } from './kotlinAnalyzer';
@@ -145,6 +146,13 @@ export function analyze(files: SourceFile[]): CodeGraph {
     result.nodes.push(...g.nodes);
     result.edges.push(...g.edges);
     warnings.push(...g.warnings);
+  }
+  if (groups.has('protobuf') && groups.size > 1) {
+    try {
+      addGrpcImplementations(result);
+    } catch (e) {
+      warnings.push(`Error enlazando servicios gRPC: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   if (groups.has('graphql') && groups.has('typescript')) {
     try {
