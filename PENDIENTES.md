@@ -33,8 +33,8 @@ Soportados desde el inicio: **TypeScript**, **JavaScript**, **C#** y **Python**.
 | [x] | **PHP** | Laravel, WordPress, Symfony | Baja–media: `$this->`, `::`, namespaces |
 | [x] | **Ruby** | Rails | Media: llamadas sin paréntesis y mucha metaprogramación |
 | [x] | **Rust** | Servicios de alto rendimiento | Media: `impl`, traits, macros |
-| [ ] | **C / C++** | Sistemas, módulos nativos | Alta: headers, plantillas y sobrecargas |
-| [ ] | **Scala** | Akka, Play, datos | Alta: sintaxis muy flexible |
+| [x] | **C / C++** | Sistemas, módulos nativos | Alta: headers, plantillas y sobrecargas |
+| [x] | **Scala** | Akka, Play, datos | Alta: sintaxis muy flexible |
 | [x] | **Elixir** | Phoenix | Media: módulos y pipes `\|>` |
 | [x] | **Dart** | Flutter (móvil y web) | Baja: muy parecido a Java/TS |
 | [x] | **Swift** | iOS, Vapor | Media |
@@ -162,6 +162,22 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [ ] Packages de Oracle (`CREATE PACKAGE BODY`) y `DELIMITER` de MySQL se tratan de forma aproximada (cada rutina interna no es un bloque propio).
 - [ ] Sobrecargas de funciones (mismo nombre, distintos parámetros) apuntan siempre a la primera.
 - [ ] Unir el SQL con el código que lo invoca (strings en C#/Java/Python, ORMs) requiere analizar ambos lenguajes juntos.
+
+### C / C++
+- [ ] Sin preprocesador: `#define`, macros que generan funciones/clases e `#ifdef` (se analizan ambas ramas) no se expanden.
+- [ ] Plantillas: `template<class T>` se lee como clase/función normal; las especializaciones y llamadas a través de `T` no se resuelven.
+- [ ] Sobrecargas (mismo nombre, distintos parámetros) y operadores sobrecargados apuntan al primero con ese nombre.
+- [ ] `auto` solo se infiere de `Tipo(...)`, `new Tipo`, `make_unique/make_shared<Tipo>` o funciones del proyecto; iteradores y lambdas pierden el tipo.
+- [ ] Los `namespace` no forman parte del nombre: dos clases iguales en namespaces distintos se mezclan; `using` / alias no se siguen.
+- [ ] Punteros a función, callbacks y `std::function` no generan flechas; macros de prueba (`TEST(...)`) pueden verse como funciones.
+- [ ] Raw strings `R"(…)"` con comillas internas pueden confundir el enmascarado.
+
+### Scala
+- [ ] Sintaxis de Scala 3 sin llaves (bloques por indentación con `:`) no se reconoce.
+- [ ] Llamadas sin paréntesis (`order.total`, `_.lineTotal`) y operadores como métodos (`a + b`, `list map f`) no son llamadas.
+- [ ] `implicit`/`given`/`using`, conversiones implícitas y extension methods de Scala 3 no se resuelven.
+- [ ] Pattern matching (`case Foo(x) =>`) no aporta tipos a las variables; `apply`/`unapply` de companion objects no se distinguen.
+- [ ] Traits con implementación (`trait A { def f = … }`) se dibujan como interfaces.
 
 ## 3. No resoluble (solo aproximable)
 

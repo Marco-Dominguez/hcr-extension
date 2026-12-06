@@ -188,6 +188,35 @@
         "pgsql",
         "mysql"
       ]
+    },
+    "scala": {
+      "name": "Scala",
+      "extensions": [
+        "scala",
+        "sc"
+      ],
+      "vscodeIds": [
+        "scala"
+      ]
+    },
+    "cpp": {
+      "name": "C / C++",
+      "extensions": [
+        "cpp",
+        "cc",
+        "cxx",
+        "hpp",
+        "hh",
+        "hxx",
+        "h",
+        "c"
+      ],
+      "vscodeIds": [
+        "cpp",
+        "c",
+        "cuda-cpp",
+        "objective-cpp"
+      ]
     }
   },
   "components": {

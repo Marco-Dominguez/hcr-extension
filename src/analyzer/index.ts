@@ -10,6 +10,8 @@ import { analyzePhp } from './phpAnalyzer';
 import { analyzePowerShell } from './powershellAnalyzer';
 import { analyzeProtobuf } from './protobufAnalyzer';
 import { analyzeSql } from './sqlAnalyzer';
+import { analyzeScala } from './scalaAnalyzer';
+import { analyzeCpp } from './cppAnalyzer';
 import { analyzePython } from './pythonAnalyzer';
 import { analyzeRuby } from './rubyAnalyzer';
 import { analyzeRust } from './rustAnalyzer';
@@ -33,6 +35,8 @@ const ANALYZERS: Record<Exclude<Language, 'javascript'>, (files: SourceFile[]) =
   graphql: analyzeGraphql,
   protobuf: analyzeProtobuf,
   sql: analyzeSql,
+  scala: analyzeScala,
+  cpp: analyzeCpp,
   kotlin: analyzeKotlin,
   ruby: analyzeRuby,
   rust: analyzeRust,

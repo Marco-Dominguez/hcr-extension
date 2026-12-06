@@ -18,7 +18,7 @@ export interface DeclDialect {
   /** Global. Grupos: 1 palabra clave, 2 nombre (puede faltar). La coincidencia termina tras el nombre. */
   typeRe: RegExp;
   /** Clase de bloque de una palabra clave; 'members' = solo añade miembros a otro tipo (impl, extension). */
-  typeKind: (kw: string, header: string) => NodeKind | 'members';
+  typeKind: (kw: string, header: string, name?: string) => NodeKind | 'members';
   /** Para bloques 'members': nombre del tipo destino y bases que añade (`impl Trait for Tipo`). */
   membersTarget?: (kw: string, name: string | undefined, header: string, enclosing?: string) => { target?: string; bases: string[] };
   /** Bases declaradas en la cabecera del tipo. */
@@ -45,6 +45,8 @@ export interface DeclDialect {
   /** Normaliza el cuerpo para el resolutor (p. ej. `::` -> ` .`), sin mover posiciones. */
   normalize?: (body: string) => string;
   isPublic: (header: string) => boolean;
+  /** Funciones sin lista de parámetros (`def total: Double = …` en Scala). */
+  optionalParams?: boolean;
 }
 
 interface TypeDecl {
@@ -163,6 +165,7 @@ function exprEnd(m: string, pos: number): number {
       depth--;
     } else if (c === '\n' && depth === 0) {
       const before = m.slice(pos, i).trimEnd();
+      if (!before.trim()) continue; // `=` al final de la línea: el cuerpo empieza en la siguiente
       const after = m.slice(i + 1).trimStart();
       if (!/[=+\-*/,(.|&]$/.test(before) && !/^[.?:|&]/.test(after)) return i;
     }
@@ -204,17 +207,20 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
       }
       const header = m.slice(tm.index + tm[0].length, open >= 0 ? open : i);
       const close = open >= 0 ? matchClose(m, open) : i;
-      const kind = D.typeKind(tm[1], header);
+      const kind = D.typeKind(tm[1], header, tm[2]);
       types.push({ kw: tm[1], name: tm[2], kind, start, headerEnd: open >= 0 ? open : i, open, close, header, ft, extraBases: [] });
     }
     // --- funciones
     const addFunc = (start: number, nameEnd: number, name: string, receiver: string | undefined, isCtor: boolean) => {
       let p = nameEnd;
       while (p < m.length && /\s/.test(m[p])) p++;
-      if (m[p] === '<') p = matchClose(m, p) + 1;
+      if (m[p] === '<' || m[p] === '[') p = matchClose(m, p) + 1;
       while (p < m.length && /\s/.test(m[p])) p++;
-      if (m[p] !== '(') return;
-      const pc = matchClose(m, p);
+      // sin paréntesis (Scala): lista de parámetros vacía justo antes de `p`
+      const noParams = m[p] !== '(';
+      if (noParams && !(D.optionalParams && /[:={\n]/.test(m[p] ?? ''))) return;
+      if (noParams) p--;
+      const pc = noParams ? p : matchClose(m, p);
       // tras los parámetros: tipo de retorno / where / throws hasta '{', '=' o fin de línea
       let j = pc + 1;
       let depth = 0;

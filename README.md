@@ -4,7 +4,7 @@ Extensión de VS Code que muestra el código como una **historia de izquierda a 
 Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
 (punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
 
-Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby** y **Elixir**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
+Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala** y **C / C++**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
 La lista completa de extensiones está en [src/languages.json](src/languages.json).
 
 ## Uso
@@ -59,10 +59,13 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
   PowerShell también entiende clases: `[Tipo]::new()`, `[Tipo]::Metodo()` y `$this.Metodo()`. El código suelto del script es un bloque «▶ archivo».
 - **GraphQL**: los tipos del esquema van al carril de datos; las operaciones y fragmentos al de flujo, con flechas a cada tipo que seleccionan.
 - **Protobuf**: mensajes (también anidados) y enums en el carril de datos; cada `service` es una interfaz y cada `rpc` un método que usa su petición y su respuesta.
-- **Kotlin**, **Swift** y **Rust** comparten un motor para lenguajes con declaraciones `nombre: Tipo`: clases/structs, interfaces/protocolos/traits,
+- **Kotlin**, **Swift**, **Rust** y **Scala** comparten un motor para lenguajes con declaraciones `nombre: Tipo`: clases/structs, interfaces/protocolos/traits,
   `companion object`, `extension`, bloques `impl` (e `impl Trait for Tipo`, que marca la implementación), y llamadas `Tipo::new()` / `Self::…`.
 - **Ruby**: módulos, clases, `def self.x`, `Clase.new` (va al `initialize`), `@campo.metodo` y llamadas sin paréntesis; el código suelto es «▶ archivo.rb».
 - **Elixir**: cada `defmodule` es un contenedor; `def`/`defp` (con sus cláusulas unidas), `alias`, pipes `|>`, captures `&Mod.fun/1` y `%Struct{}`.
+- **Scala**: `class`/`case class`/`trait`/`object` (un `object` compañero aporta sus métodos a la clase), `extends … with …`, `def f: T = …`.
+- **C / C++**: clases, structs, enums e interfaces (clases con solo virtuales puros); métodos dentro de la clase o definidos fuera (`A::f`),
+  constructores, funciones libres de C, llamadas con `.`, `->` y `::`, y `new`/`make_unique`. Los `.h` y `.cpp` se unen por nombre de clase.
 - **SQL**: tablas y vistas en el carril de datos (con flechas por `REFERENCES` y por las tablas que lee cada vista); procedimientos, funciones
   y triggers en el de flujo, con `EXEC`/`CALL`/`PERFORM` y `funcion(...)` como llamadas y `FROM`/`JOIN`/`INTO`/`UPDATE`/`DELETE` como uso de tablas.
   Entiende T-SQL (`GO`, `[dbo].[x]`), PL/pgSQL (`$$ … $$`) y MySQL de forma aproximada.

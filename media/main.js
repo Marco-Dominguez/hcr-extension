@@ -201,6 +201,10 @@
       'actor as associatedtype async await break case catch class continue default defer deinit do else enum extension fallthrough false fileprivate final for func guard if import in init inout internal is lazy let mutating nil open operator override private protocol public repeat rethrows return self Self static struct subscript super switch throw throws true try typealias var weak where while Int Double Float Bool String Void Any',
     sql:
       'select from where and or not in is null as on join inner left right full outer cross union all distinct group by order having limit offset top insert into values update set delete merge using matched create alter drop table view procedure proc function trigger returns return begin end declare if else elsif then case when while loop for each row before after instead of exec execute call perform language primary key foreign references unique check default constraint index exists between like go true false int integer bigint smallint numeric decimal float real text varchar nvarchar char boolean bit date datetime timestamp record',
+    scala:
+      'abstract case catch class def do else enum extends false final finally for forSome given if implicit import lazy match new null object override package private protected return sealed super then this throw trait true try type using val var while with yield Int Long Double Float Boolean String Unit Any Nothing Option Some None List Seq Map',
+    cpp:
+      'alignas alignof auto bool break case catch char class const constexpr const_cast continue decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept nullptr operator override final private protected public register reinterpret_cast return short signed sizeof static static_assert static_cast struct switch template this throw true try typedef typeid typename union unsigned using virtual void volatile while size_t std string vector',
   };
   KW.javascript = KW.typescript;
   const KWSET = Object.fromEntries(Object.entries(KW).map(([k, v]) => [k, new Set(v.split(' '))]));

@@ -1,0 +1,364 @@
+/**
+ * C / C++ (heurístico, sin preprocesar).
+ * - `class`/`struct`/`union`/`enum` (también dentro de `namespace` y `extern "C"`), con bases
+ *   `: public Base`; una clase con solo métodos virtuales puros (`= 0`) y sin campos es una interfaz.
+ * - Métodos con cuerpo dentro de la clase o definidos fuera (`void A::f() {}`), constructores
+ *   (`A::A(...) : x(y) {}`) y funciones libres. Un método declarado y nunca definido en los
+ *   archivos analizados (p. ej. virtual puro) se muestra con su declaración.
+ * - Llamadas con `.`, `->` y `::`; tipos de receptores desde campos, parámetros, locales
+ *   (`Foo f(...)`, `auto f = Foo(...)`, `new Foo`, `std::make_unique<Foo>`) y `for (auto& x : lista)`.
+ * - El preprocesador se ignora: `#include`, `#define` y macros no se expanden.
+ */
+import { FileText, GraphBuilder, fileText } from './graphBuilder';
+import { maskBraces } from './declScanner';
+import { SymbolIndex, TypeInfo, addTypeMentions, blank, findCalls, mainTypeName, matchClose, resolveCall, splitTopLevel } from './heuristic';
+import { CodeGraph, CodeNode, SourceFile } from './model';
+
+/** Comentarios, strings y chars en blanco; las líneas del preprocesador (con sus continuaciones) también. */
+export function maskCpp(src: string): string {
+  const m = maskBraces(src, { charLiterals: true });
+  return m.replace(/(^|\n)([ \t]*#(?:[^\n]*\\\n)*[^\n]*)/g, (_s, nl: string, line: string) => nl + blank(line));
+}
+
+const CONTROL = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'sizeof', 'alignof', 'decltype', 'static_assert', 'defined', 'do', 'else']);
+const QUALIFIERS = /\b(?:static|inline|virtual|explicit|constexpr|consteval|friend|extern|const|volatile|unsigned|signed|struct|class|enum|union|typename|mutable|register|thread_local|override|final|noexcept|[A-Z_]+_API)\b/g;
+
+const cleanType = (t: string) => t.replace(QUALIFIERS, ' ').replace(/[&*]/g, ' ');
+
+interface TypeDecl {
+  name: string;
+  kw: string;
+  ft: FileText;
+  start: number;
+  end: number;
+  header: string;
+  bases: string[];
+  fields: Array<{ name: string; type: string; pos: number }>;
+  /** métodos declarados sin cuerpo: nombre -> declaración */
+  declared: Array<{ name: string; pos: number; end: number; pure: boolean; params: string; ret: string }>;
+  info?: TypeInfo;
+}
+
+interface FuncDecl {
+  name: string;
+  /** clase contenedora (por estar dentro de ella o por `A::f`) */
+  owner?: string;
+  isCtor: boolean;
+  ft: FileText;
+  start: number;
+  end: number;
+  bodyStart: number;
+  bodyEnd: number;
+  params: string;
+  ret: string;
+  header: string;
+}
+
+export function analyzeCpp(files: SourceFile[]): CodeGraph {
+  const g = new GraphBuilder('cpp');
+  const idx = new SymbolIndex();
+  const types: TypeDecl[] = [];
+  const funcs: FuncDecl[] = [];
+
+  /** Recorre un ámbito (archivo, namespace o cuerpo de clase) sentencia por sentencia. */
+  const scanScope = (ft: FileText, from: number, to: number, cls?: TypeDecl) => {
+    const m = ft.masked;
+    let segStart = from;
+    let depth = 0;
+    for (let i = from; i < to; i++) {
+      const c = m[i];
+      if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+      else if (depth > 0) continue;
+      else if (c === ';') {
+        if (cls) memberStatement(ft, segStart, i, cls);
+        segStart = i + 1;
+      } else if (c === '{') {
+        const close = matchClose(m, i);
+        // inicializador con llaves en un constructor: `A(B& b) : b_{b}, n{0} {` -> sigue siendo cabecera
+        if (/\)\s*(?:noexcept\s*)?:[^;]*[\w>]\s*$/.test(m.slice(segStart, i))) {
+          i = close;
+          continue;
+        }
+        const after = handleBlock(ft, segStart, i, close, cls);
+        i = after;
+        segStart = after + 1;
+      } else if (c === '}') {
+        segStart = i + 1;
+      } else if (c === ':' && cls && m[i + 1] !== ':' && m[i - 1] !== ':') {
+        // etiqueta de acceso: public: / private: / protected:
+        if (/^\s*(public|private|protected|signals|slots|Q_SLOTS)\s*$/.test(m.slice(segStart, i))) segStart = i + 1;
+      }
+    }
+  };
+
+  /** Bloque `{ … }` con su cabecera; devuelve dónde sigue el recorrido. */
+  const handleBlock = (ft: FileText, segStart: number, open: number, close: number, cls?: TypeDecl): number => {
+    const m = ft.masked;
+    const rawHeader = m.slice(segStart, open);
+    const header = rawHeader.replace(/^\s*template\s*<[\s\S]*?>\s*(?=[A-Za-z_~])/, (s) => ' '.repeat(s.length));
+    const start = segStart + (header.length - header.trimStart().length);
+    if (/^\s*(?:inline\s+)?namespace\b/.test(header) || /^\s*extern\s*"[^"]*"\s*$/.test(header)) {
+      scanScope(ft, open + 1, close, cls);
+      return close;
+    }
+    const tm = /^\s*(?:typedef\s+)?(class|struct|union|enum(?:\s+class|\s+struct)?)\s+(?:alignas\s*\([^)]*\)\s+|[A-Z_]+_API\s+)?([A-Za-z_]\w*)\s*(?:final\s*)?(?::([^{]*))?$/.exec(header);
+    if (tm) {
+      const td: TypeDecl = {
+        name: tm[2],
+        kw: tm[1].replace(/\s+/g, ' '),
+        ft,
+        start,
+        end: close + 1,
+        header: header.trim(),
+        bases: tm[1].startsWith('enum')
+          ? []
+          : splitTopLevel(tm[3] ?? '')
+              .map((b) => mainTypeName(b.replace(/\b(public|private|protected|virtual)\b/g, ' ')) ?? '')
+              .filter(Boolean),
+        fields: [],
+        declared: [],
+      };
+      types.push(td);
+      if (!tm[1].startsWith('enum')) scanScope(ft, open + 1, close, td);
+      // `struct X { … } x;` -> lo que sigue hasta ';' es una variable, no un nuevo segmento
+      const semi = m.indexOf(';', close);
+      return semi >= 0 && !/[{}]/.test(m.slice(close + 1, semi)) ? semi : close;
+    }
+    // ¿función? cabecera con paréntesis y sin '=' antes de ellos
+    const fn = parseFuncHeader(header);
+    if (fn) {
+      const chain = fn.chain;
+      const name = chain[chain.length - 1];
+      let owner = cls?.name;
+      if (chain.length > 1) owner = chain[chain.length - 2];
+      const isCtor = !!owner && (name === owner || name === `~${owner}`) && !name.startsWith('~');
+      funcs.push({
+        name,
+        owner,
+        isCtor,
+        ft,
+        start,
+        end: close + 1,
+        bodyStart: open + 1,
+        bodyEnd: close,
+        params: fn.params,
+        ret: fn.ret,
+        header: ft.src.slice(start, open).trim(),
+      });
+    }
+    return close;
+  };
+
+  /** `int x = 0;`, `Inventory& inv_;`, `virtual void f(int) = 0;` dentro de una clase. */
+  const memberStatement = (ft: FileText, from: number, end: number, cls: TypeDecl) => {
+    const raw = ft.masked.slice(from, end);
+    const s = raw.replace(/^\s*template\s*<[\s\S]*?>/, '');
+    if (!s.trim() || /^\s*(using|typedef|friend|static_assert|enum|class|struct)\b/.test(s)) return;
+    const pos = from + (raw.length - raw.trimStart().length);
+    const fn = parseFuncHeader(s.replace(/=\s*(0|default|delete)\s*$/, ''));
+    if (fn) {
+      const name = fn.chain[fn.chain.length - 1];
+      if (name === cls.name || name.startsWith('~')) return;
+      cls.declared.push({ name, pos, end, pure: /=\s*0\s*$/.test(s), params: fn.params, ret: fn.ret });
+      return;
+    }
+    // campos: Tipo a, b = 1, c{2};
+    const decl = s.replace(/\{[^}]*\}|=[^,]*/g, '').trim();
+    const fm = /^([\s\S]*?[\w>*&\]])\s*[*&]*\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:,[\s\S]*)?$/.exec(decl);
+    if (!fm || /\b(public|private|protected)\b\s*$/.test(fm[1])) return;
+    const type = fm[1].replace(/\b(static|mutable|inline|constexpr)\b/g, '').trim();
+    if (!type || /^(return|delete|goto)$/.test(type)) return;
+    cls.fields.push({ name: fm[2], type, pos });
+    for (const extra of decl.split(',').slice(1)) {
+      const nm = /([A-Za-z_]\w*)\s*$/.exec(extra.trim());
+      if (nm) cls.fields.push({ name: nm[1], type, pos });
+    }
+  };
+
+  for (const f of files) {
+    const ft = fileText(f, maskCpp);
+    scanScope(ft, 0, ft.masked.length);
+  }
+
+  // --- tipos
+  for (const t of types) {
+    const methods = t.declared.length;
+    const isInterface = t.kw === 'class' || t.kw === 'struct' ? methods > 0 && t.fields.length === 0 && t.declared.every((d) => d.pure) : false;
+    const node = g.add(t.ft, {
+      name: t.name,
+      kind: t.kw.startsWith('enum') ? 'enum' : isInterface ? 'interface' : t.kw === 'class' ? 'class' : 'struct',
+      start: t.start,
+      end: t.end,
+      signature: t.header.replace(/\s+/g, ' '),
+      exported: true,
+    });
+    idx.nodes.set(node.id, node);
+    const info: TypeInfo = { node, bases: [...t.bases], fields: new Map(), methods: new Map() };
+    for (const fd of t.fields) info.fields.set(fd.name, cleanType(fd.type));
+    t.info = info;
+    idx.addType(info);
+  }
+
+  // --- funciones definidas
+  const pending: Array<{ node: CodeNode; f: FuncDecl; type?: TypeInfo }> = [];
+  const defined = new Set<string>();
+  for (const f of funcs) {
+    const type = f.owner ? idx.type(f.owner, f.ft.file) : undefined;
+    const name = f.isCtor && type ? 'constructor' : f.name;
+    const node = g.add(f.ft, {
+      name,
+      label: type ? `${type.node.name}::${name}` : f.name,
+      kind: f.isCtor && type ? 'constructor' : type ? 'method' : 'function',
+      start: f.start,
+      end: f.end,
+      parent: type?.node.id,
+      signature: f.header.replace(/\s+/g, ' '),
+      exported: !/^\s*static\b/.test(f.header),
+    });
+    idx.nodes.set(node.id, node);
+    if (type) {
+      defined.add(`${type.node.name}::${name}`);
+      if (f.isCtor) type.ctor = type.ctor ?? node.id;
+      else type.methods.set(name, [...(type.methods.get(name) ?? []), node.id]);
+    } else idx.addFunction(node);
+    pending.push({ node, f, type });
+  }
+
+  // --- métodos declarados y no definidos (virtuales puros, o definidos en archivos no analizados)
+  const mentions: Array<{ owner: string; text: string; file: string; line: number; kind?: 'uses' | 'extends' | 'implements' }> = [];
+  for (const t of types) {
+    const info = t.info!;
+    for (const d of t.declared) {
+      if (defined.has(`${t.name}::${d.name}`)) continue;
+      defined.add(`${t.name}::${d.name}`);
+      const node = g.add(t.ft, {
+        name: d.name,
+        label: `${t.name}::${d.name}`,
+        kind: 'method',
+        start: d.pos,
+        end: d.end + 1,
+        parent: info.node.id,
+        signature: t.ft.src.slice(d.pos, d.end).replace(/\s+/g, ' ').trim(),
+      });
+      idx.nodes.set(node.id, node);
+      info.methods.set(d.name, [...(info.methods.get(d.name) ?? []), node.id]);
+      mentions.push({ owner: node.id, text: cleanType(d.params + ' ' + d.ret), file: t.ft.file, line: node.line });
+    }
+    for (const fd of t.fields) mentions.push({ owner: info.node.id, text: cleanType(fd.type), file: t.ft.file, line: g.line(t.ft, fd.pos) });
+  }
+
+  idx.finalize();
+  for (const t of types)
+    for (const b of t.bases) {
+      const bt = idx.type(b);
+      if (bt) g.edge(t.info!.node.id, bt.node.id, bt.node.kind === 'interface' ? 'implements' : 'extends', t.info!.node.line);
+    }
+  for (const mt of mentions) addTypeMentions(idx, g.edges, mt.owner, mt.text, mt.file, mt.line, mt.kind ?? 'uses');
+
+  // --- cuerpos
+  const resultType = new Map<string, string>();
+  for (const { node, f } of pending) {
+    const t = mainTypeName(cleanType(f.ret), idx);
+    if (t && idx.type(t)) resultType.set(node.name, t);
+  }
+  for (const { node, f, type } of pending) {
+    const raw = f.ft.masked.slice(f.bodyStart, f.bodyEnd);
+    // a->b y A::b se leen como a.b (mismo largo)
+    const body = raw.replace(/->/g, '. ').replace(/::/g, '. ');
+    const locals = new Map<string, string>();
+    for (const p of splitTopLevel(f.params)) {
+      const pm = /([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:=[\s\S]*)?$/.exec(p.trim());
+      if (!pm) continue;
+      const tt = mainTypeName(cleanType(p.trim().slice(0, pm.index)), idx);
+      if (tt && idx.type(tt)) locals.set(pm[1], tt);
+    }
+    addTypeMentions(idx, g.edges, node.id, cleanType(f.params + ' ' + f.ret), f.ft.file, node.line);
+    const lineAt = (off: number) => g.line(f.ft, f.bodyStart + off);
+    // Foo x(...); Foo x{...}; Foo* x = …; std::vector<Foo> xs;
+    const declRe = /(?:^|[;{}(\n])\s*(?:const\s+|static\s+)*([A-Za-z_][\w:]*(?:\s*<[^;(){}=]*>)?)\s*[*&]*\s+([A-Za-z_]\w*)\s*(?=([=({;,)\[]))/g;
+    let lm: RegExpExecArray | null;
+    while ((lm = declRe.exec(raw))) {
+      const tn = lm[1].replace(/\s+/g, '');
+      if (/^(return|delete|new|throw|case|goto|else|auto|using|namespace)$/.test(tn)) continue;
+      const t = mainTypeName(cleanType(tn.replace(/::/g, ' ')), idx);
+      if (!t || !idx.type(t)) continue;
+      locals.set(lm[2], t);
+      const ti = idx.type(t)!;
+      if (lm[3] === '(' || lm[3] === '{') {
+        if (ti.ctor) g.edge(node.id, ti.ctor, 'call', lineAt(lm.index));
+        else if (ti.node.id !== type?.node.id) g.edge(node.id, ti.node.id, 'uses', lineAt(lm.index));
+      }
+    }
+    // auto x = Foo(...) / new Foo(...) / std::make_unique<Foo>(...) / crearFoo()
+    const autoRe = /\bauto\s*[*&]*\s*([A-Za-z_]\w*)\s*=\s*(?:new\s+)?(?:std::make_(?:unique|shared)\s*<\s*)?([A-Za-z_]\w*)/g;
+    while ((lm = autoRe.exec(raw))) {
+      const t = idx.type(lm[2]) ? lm[2] : resultType.get(lm[2]);
+      if (t) locals.set(lm[1], t);
+    }
+    // std::make_unique<Foo>(…) construye un Foo
+    const mk = /\bmake_(?:unique|shared)\s*<\s*([A-Za-z_]\w*)\s*>\s*\(/g;
+    while ((lm = mk.exec(raw))) {
+      const ti = idx.type(lm[1]);
+      if (ti) g.edge(node.id, ti.ctor ?? ti.node.id, ti.ctor ? 'call' : 'uses', lineAt(lm.index));
+    }
+    // for (auto& item : order.items)
+    const forRe = /\bfor\s*\(\s*(?:const\s+)?[\w:<>]+\s*[&*]*\s*([A-Za-z_]\w*)\s*:\s*([A-Za-z_][\w.]*)/g;
+    while ((lm = forRe.exec(body))) {
+      const parts = lm[2].split('.');
+      let t: string | undefined = parts[0] === 'this' ? type?.node.name : locals.get(parts[0]) ?? (type ? idx.fieldType(type.node.name, parts[0]) : undefined);
+      for (const p of parts.slice(1)) t = t ? idx.fieldType(t, p) : undefined;
+      if (t && idx.type(t)) locals.set(lm[1], t);
+    }
+    const ctx = { ownerId: node.id, typeName: type?.node.name, locals, selfWords: ['this'], file: f.ft.file };
+    for (const c of findCalls(body, f.bodyStart, { newKeyword: true })) {
+      if (CONTROL.has(c.name)) continue;
+      // `Foo x(...)` ya se trató como declaración
+      if (c.chain.length === 0 && locals.has(c.name) && !idx.functions.has(c.name)) continue;
+      for (const r of resolveCall(idx, ctx, c)) if (r.id !== node.id || r.kind === 'call') g.edge(node.id, r.id, r.kind, g.line(f.ft, c.pos));
+    }
+  }
+  return g.result(files);
+}
+
+/** `static const Foo& ns::A::f(int x, Bar* b) const noexcept -> T` -> nombre (cadena), parámetros y tipo de retorno. */
+function parseFuncHeader(header: string): { chain: string[]; params: string; ret: string } | undefined {
+  const h = header.replace(/\s+/g, ' ');
+  // primer '(' a nivel superior (ignorando <…> de plantillas)
+  let depth = 0;
+  let open = -1;
+  for (let i = 0; i < h.length; i++) {
+    const c = h[i];
+    if (c === '<') depth++;
+    else if (c === '>' && h[i - 1] !== '-') depth = Math.max(0, depth - 1);
+    else if (c === '=' && depth === 0 && h[i + 1] !== '=' && !/operator\s*\S?$/.test(h.slice(0, i))) return undefined;
+    else if (c === '(' && depth === 0) {
+      open = i;
+      break;
+    }
+  }
+  if (open < 0) return undefined;
+  const before = h.slice(0, open).trimEnd();
+  const nm = /((?:[A-Za-z_]\w*(?:<[^()]*>)?\s*::\s*)*(?:~?[A-Za-z_]\w*|operator\s*(?:\(\)|[^\s(]+)))$/.exec(before);
+  if (!nm) return undefined;
+  const chain = nm[1].split('::').map((s) => s.replace(/<[\s\S]*$/, '').trim());
+  const name = chain[chain.length - 1];
+  if (CONTROL.has(name)) return undefined;
+  const ret = before.slice(0, nm.index).trim();
+  // una llamada suelta (macro) sin tipo de retorno solo cuenta si es un constructor/destructor calificado
+  if (!ret && chain.length === 1 && !name.startsWith('~')) {
+    // en una clase, `Foo(...)` sin tipo es el constructor: lo decide el llamador comparando nombres
+  }
+  let d = 0;
+  let close = open;
+  for (; close < h.length; close++) {
+    if (h[close] === '(') d++;
+    else if (h[close] === ')' && --d === 0) break;
+  }
+  const params = h.slice(open + 1, close);
+  const rest = h.slice(close + 1);
+  // tras los parámetros solo pueden ir calificadores, `-> T`, `: init(…)` o `= 0`
+  if (rest.trim() && !/^\s*(const|noexcept|override|final|volatile|&|&&|->|:|throw|try|requires|\[\[|=|[A-Z_]+\b)/.test(rest)) return undefined;
+  const arrow = /->\s*([^{:]+)/.exec(rest);
+  return { chain, params, ret: arrow && /\bauto\b/.test(ret) ? arrow[1] : ret };
+}

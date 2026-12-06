@@ -135,6 +135,10 @@ export function guessLanguage(text: string): Language {
   if (/^\s*defmodule\s+[A-Z][\w.]*\s+do\b/m.test(text)) score.elixir += 10;
   if (/^\s*defp?\s+\w+[^\n]*\bdo\b|\|>/m.test(text)) score.elixir += 2;
   if (/^\s*(public\s+|private\s+|static\s+|override\s+)*func\s+\w+/m.test(text)) score.swift += 5;
+  if (/^\s*#include\s*[<"]/m.test(text)) score.cpp += 8;
+  if (/\bstd::|\btemplate\s*<|\bnamespace\s+\w+\s*\{|^\s*(public|private|protected):\s*$|\w+::\w+\s*\([^)]*\)\s*(const\s*)?\{/m.test(text)) score.cpp += 4;
+  if (/^\s*(case\s+)?class\s+\w+[^\n]*\bextends\b[^\n]*\bwith\b|^\s*object\s+\w+\s*(extends\b[^{]*)?\{|^\s*(override\s+)?def\s+\w+(\[[^\]]*\])?(\([^)]*\))?\s*:\s*[\w\[\]]+\s*=/m.test(text)) score.scala += 7;
+  if (/^\s*(sealed\s+)?trait\s+\w+|\bcase\s+class\b|\bimplicit\b/m.test(text)) score.scala += 3;
   if (/\bguard\s+let\b|\bif\s+let\b|\bprotocol\s+\w+|\bextension\s+\w+|\binit\s*\(/.test(text)) score.swift += 2;
   if (/^\s*(def|class)\s+\w+.*:\s*$/m.test(text)) score.python += 3;
   if (/^\s*(from\s+\S+\s+)?import\s+\w+/m.test(text) && !/[;{}]/.test(text)) score.python += 2;
