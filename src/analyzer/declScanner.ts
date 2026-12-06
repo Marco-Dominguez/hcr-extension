@@ -53,6 +53,8 @@ export interface DeclDialect {
   implicitParam?: string;
   /** Propiedades calculadas (`var total: Double {`). Grupo 1: nombre. Debe terminar en la `{` del cuerpo. */
   computedProps?: RegExp;
+  /** Alias de importación de un archivo (enmascarado): pares [alias, nombre real]. */
+  useAliases?: (masked: string) => Array<[string, string]>;
 }
 
 interface TypeDecl {
@@ -432,6 +434,13 @@ export function analyzeDecls(files: SourceFile[], D: DeclDialect): CodeGraph {
   }
 
   idx.finalize();
+  // `use crate::billing::Invoice as Bill;` / `use x::compute as calc;`: el alias apunta al tipo o función real
+  if (D.useAliases)
+    for (const f of files)
+      for (const [alias, real] of D.useAliases(D.mask(f.text))) {
+        if (idx.type(real)) idx.aliases.set(alias, real);
+        else if (idx.functions.has(real) && !idx.functions.has(alias)) idx.functions.set(alias, idx.functions.get(real)!);
+      }
   for (const mt of mentions) addTypeMentions(idx, g.edges, mt.owner, mt.text, mt.file, mt.line, mt.kind ?? 'uses');
 
   /**

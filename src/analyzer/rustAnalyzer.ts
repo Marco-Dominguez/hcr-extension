@@ -44,7 +44,26 @@ export const RUST: DeclDialect = {
 };
 
 export function analyzeRust(files: SourceFile[]): CodeGraph {
-  return rustMacros(analyzeDecls(files, RUST), files);
+  // módulos del proyecto: archivos (`billing.rs`, `billing/mod.rs`) y `mod x { … }` / `mod x;`
+  const mods = new Set(['crate', 'self', 'super']);
+  for (const f of files) {
+    const parts = f.path.replace(/\\/g, '/').split('/');
+    const base = parts.pop()!.replace(/\.rs$/, '');
+    mods.add(base === 'mod' || base === 'lib' || base === 'main' ? (parts.pop() ?? base) : base);
+    for (const m of f.text.matchAll(/\bmod\s+([a-z_]\w*)\s*[;{]/g)) mods.add(m[1]);
+  }
+  const dialect: DeclDialect = {
+    ...RUST,
+    // `crate::billing::compute(` -> `compute(`; `billing::Invoice::new(` -> `Invoice .new(` (mismas posiciones).
+    // Rutas de crates externos (`std::fs::read`) se dejan: no deben caer en una función propia del mismo nombre.
+    normalize: (body) =>
+      body
+        .replace(/\b(?:[a-z_]\w*\s*::\s*)+/g, (path) => (mods.has(path.split('::')[0].trim()) ? ' '.repeat(path.length) : path))
+        .replace(/::/g, ' .'),
+    useAliases: (masked) =>
+      [...masked.matchAll(/\buse\s+[\w:]*?(?:::)?([A-Za-z_]\w*)\s+as\s+([A-Za-z_]\w*)\s*;/g)].map((m) => [m[2], m[1]] as [string, string]),
+  };
+  return rustMacros(analyzeDecls(files, dialect), files);
 }
 
 /**

@@ -161,7 +161,7 @@ Limitación conocida: no sirve para código pegado (no está en un proyecto), ah
 - [x] Genéricos con bounds (`fn f<I: Inventory>(x: &mut I)`, `where N: Notifier`) se leen como el trait; `let x = make()` con `fn make() -> impl Inventory` (o `Box<dyn …>`, `Result<T, E>`) toma ese tipo. (Vale también para `<T : Foo>` de Kotlin/Swift y `[T <: Foo]` de Scala.)
 - [x] Trait objects (`dyn Inventory`): la llamada apunta al método del trait y a cada `impl Trait for Tipo`.
 - [x] Inferencia de `let` sin anotación: además de `Tipo::new(...)` / `Tipo { … }`, `let x = funcion()` y `let x = repo.find(id)?` / `self.repo.find(id)?` toman el tipo de retorno (sin `Result`/`Option`/`Box`); closures con parámetro anotado (`|i: &Invoice|`) y `xs.iter().map(|l| …)` con `xs: Vec<Line>`. Cadenas más largas (`a.b().c()?`) siguen sin tipo.
-- [ ] `use` con alias y módulos en archivos separados (`mod x;`) no se resuelven como rutas.
+- [x] `use … as Alias` (tipos y funciones) y rutas de módulos del proyecto (`crate::billing::compute()`, `billing::Invoice::new()`, con `mod x;` en archivos separados); las rutas de crates externos (`std::fs::read`) no caen en funciones propias del mismo nombre. Dos funciones homónimas en módulos distintos siguen sin distinguirse.
 
 ### Ruby
 - [x] `&:simbolo` (`items.sum(&:line_total)`), `method(:x)` y `send(:x)`/`public_send(:x)` con símbolo literal se detectan.
