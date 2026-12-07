@@ -1,154 +1,167 @@
-# HRC – Horizontal Code Story
+# HCR – Horizontal Code Reader
 
-Extensión de VS Code que muestra el código como una **historia de izquierda a derecha** en lugar de leerlo de arriba a abajo.
-Cada función, método, clase, interfaz, tipo y enum se convierte en un bloque; los bloques se ordenan según el flujo de ejecución
-(punto de entrada a la izquierda, lo que llama hacia la derecha) y las flechas indican quién llama a quién y qué estructura usa a cuál.
+**English** · [Español](README.es.md)
 
-Lenguajes: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala**, **C / C++**,
-**Objective-C**, **Lua**, **Groovy**, **R**, **VB.NET**, **F#**, **Haskell**, **Erlang**, **Perl**, **Zig**, **Julia** y **Solidity**; componentes **Vue** (`.vue`), **Svelte** (`.svelte`) y **Astro** (`.astro`); páginas **HTML** (`.html`); plantillas **Razor / Blazor**, **Blade**, **Jinja / Django** y **Twig**; scripts **Bash** y **PowerShell**; esquemas **GraphQL** y **Protobuf**; y **SQL** (tablas, vistas, procedimientos, funciones y triggers).
-La lista completa de extensiones está en `src/languages.json` (en el repositorio).
+A VS Code extension that shows your code as a **left-to-right story** instead of reading it top to bottom.
+Every function, method, class, interface, type and enum becomes a block; blocks are ordered by execution flow
+(entry point on the left, what it calls to the right) and arrows show who calls whom and which structure uses which.
 
-## Uso
+Languages: **TypeScript**, **JavaScript**, **C#**, **Python**, **Java**, **Go**, **PHP**, **Dart**, **Kotlin**, **Swift**, **Rust**, **Ruby**, **Elixir**, **Scala**, **C / C++**,
+**Objective-C**, **Lua**, **Groovy**, **R**, **VB.NET**, **F#**, **Haskell**, **Erlang**, **Perl**, **Zig**, **Julia** and **Solidity**; **Vue** (`.vue`), **Svelte** (`.svelte`) and **Astro** (`.astro`) components; **HTML** pages (`.html`); **Razor / Blazor**, **Blade**, **Jinja / Django** and **Twig** templates; **Bash** and **PowerShell** scripts; **GraphQL** and **Protobuf** schemas; and **SQL** (tables, views, procedures, functions and triggers).
+The full list of file extensions is in `src/languages.json` (in the repository).
 
-| Acción | Cómo |
+The interface is available in **English** and **Spanish** and follows VS Code's display language.
+
+## Usage
+
+| Action | How |
 | --- | --- |
-| Alternar texto ⇄ historia del archivo actual | Botón <kbd>⇄</kbd> en la barra del editor, `Ctrl+Alt+H` (`Cmd+Alt+H` en Mac) o *HRC: Alternar vista normal / historia horizontal* |
-| Visualizar una carpeta | Clic derecho en la carpeta en el Explorador → *Visualizar carpeta como historia horizontal* |
-| Visualizar varios archivos | Selecciónalos en el Explorador → clic derecho → *Visualizar archivos seleccionados…* |
-| Visualizar todo el workspace | *HRC: Visualizar todo el workspace…* |
-| Pegar código | *HRC: Pegar código y visualizar…* (separa varios archivos con `// file: nombre.ts`) |
+| Toggle text ⇄ story for the current file | <kbd>⇄</kbd> button in the editor title bar, `Ctrl+Alt+H` (`Cmd+Alt+H` on Mac) or *HRC: Toggle normal view / horizontal story* |
+| Visualize a folder | Right-click the folder in the Explorer → *Visualize folder as a horizontal story* |
+| Visualize several files | Select them in the Explorer → right-click → *Visualize selected files…* |
+| Visualize the whole workspace | *HRC: Visualize the whole workspace…* |
+| Paste code | *HRC: Paste code and visualize it…* (separate several files with `// file: name.ts`) |
 
-La vista también se puede elegir con *Reabrir editor con…* → *Historia horizontal (HRC)*.
-Al alternar, la historia se centra en el bloque donde estaba el cursor y, al volver al texto, el cursor va al bloque seleccionado.
+The view can also be chosen with *Reopen Editor With…* → *Horizontal story (HRC)*.
+When toggling, the story centers on the block where the cursor was and, when going back to the text, the cursor moves to the selected block.
 
-### Dentro de la vista
+### Inside the view
 
-- **Clic** en un bloque: resalta lo que llama (verde), quién lo llama (naranja), sus tipos/dependencias (morado) y dónde se usa.
-  También se resaltan las líneas exactas donde ocurre cada llamada.
-- **Arrastrar** desde cualquier punto, incluso sobre las tarjetas, mueve el lienzo. Un arrastre no cuenta como clic.
-- **Recorrido**: cada bloque lleva su número de paso en orden de ejecución. `←` / `→` avanzan el paso y `Alt+←` / `Alt+→` van al llamador o al primer llamado.
-  El panel muestra la ruta desde la entrada.
-- **Cadena completa** (`Alt+L`): al seleccionar, resalta toda la cadena de llamadas hacia adelante y hacia atrás.
-- **Doble clic**, **↗** o `Ctrl+Enter`: abre el código en un editor al lado. `F12` vuelve a la vista de texto en esa línea.
-  Los nombres subrayados dentro del código saltan a su bloque.
-- **Buscar** (`Ctrl+F` o `/`): widget como el del editor. Con `{ }` (`Alt+B`) busca también dentro del código. **Enter** / **Shift+Enter** recorren las coincidencias.
-- **Zoom**: `Ctrl`+rueda, `+` / `−` / `0`, **Ajustar** (`F`). El **minimapa** muestra la vista actual y lleva a cualquier punto con un clic.
-- **Colapsar** bloques individuales o todos (`C`).
-- **Archivos**: filtrar por archivo. Los botones de tipo filtran por clase de bloque.
-- **Tipos usados** (`Alt+T`): muestra flechas desde funciones/métodos hacia las interfaces/clases que usan.
+- **Click** a block: highlights what it calls (green), who calls it (orange), its types/dependencies (purple) and where it is used.
+  The exact lines where each call happens are highlighted too.
+- **Drag** from anywhere, even over the cards, to move the canvas. A drag does not count as a click.
+- **Walkthrough**: every block carries its step number in execution order. `←` / `→` move between steps and `Alt+←` / `Alt+→` go to the caller or the first callee.
+  The panel shows the path from the entry point.
+- **Full chain** (`Alt+L`): on selection, highlights the whole call chain forwards and backwards.
+- **Double-click**, **↗** or `Ctrl+Enter`: opens the code in an editor to the side. `F12` goes back to the text view at that line.
+  Underlined names inside the code jump to their block.
+- **Find** (`Ctrl+F` or `/`): a widget like the editor's. With `{ }` (`Alt+B`) it also searches inside the code. **Enter** / **Shift+Enter** step through matches.
+- **Zoom**: `Ctrl`+wheel, `+` / `−` / `0`, **Fit** (`F`). The **minimap** shows the current view and jumps anywhere with a click.
+- **Collapse** single blocks or all of them (`C`).
+- **Files**: filter by file. The kind buttons filter by block kind.
+- **Used types** (`Alt+T`): shows arrows from functions/methods to the interfaces/classes they use.
 
-Cada tarjeta mide lo que su línea más larga, hasta `hrc.maxBlockWidth`. Las líneas que pasan de ese ancho se parten con sangría,
-como el ajuste de línea del editor, y la tarjeta muestra la marca «ajuste». Los colores, las fuentes y los iconos salen del tema activo de VS Code.
+Each card is as wide as its longest line, up to `hrc.maxBlockWidth`. Lines wider than that wrap with indentation,
+like the editor's word wrap, and the card shows a «wrap» mark. Colors, fonts and icons come from the active VS Code theme.
 
-La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos, constructores) y
-**Estructuras de datos** (clases, interfaces, tipos, enums, records), donde la flecha va de quien usa al tipo usado
-(p. ej. `Order → OrderItem → Product`).
+The view has two lanes: **Execution flow** (functions, methods, constructors) and
+**Data structures** (classes, interfaces, types, enums, records), where the arrow goes from the user to the used type
+(e.g. `Order → OrderItem → Product`).
 
-## Cómo analiza
+## How it analyzes
 
-- **TypeScript / JavaScript**: usa el compilador oficial de TypeScript (empaquetado en la extensión) con su *type checker*,
-  así que resuelve imports entre archivos, `new Clase()`, `this.campo.metodo()` y funciones pasadas como callback.
-- **Vue / Svelte / Astro**: el `<script>` (o el frontmatter de Astro) se analiza como TypeScript/JavaScript, con los mismos números de línea del archivo.
-  Vue también admite la Options API (`methods`, `computed`, `watch` y `this.metodo()`). El template se muestra como un bloque
-  «Componente · template» con flechas hacia las funciones que usa (eventos, interpolaciones, directivas) y hacia los componentes hijos.
-- **HTML**: cada página es un bloque «▶ página.html» con flechas hacia las funciones que llaman sus manejadores en línea
-  (`onclick`, `onsubmit`…), Alpine.js (`@click`, `x-on:`, `x-data`, `x-init`…) y htmx (`hx-on:`), y hacia el código de nivel superior de sus
-  `<script>`. Los `<script>` en línea se analizan como JavaScript con las líneas del .html, y los `<script src>` locales se cargan solos
-  (`/js/x.js` desde la raíz del workspace; los de CDN se ignoran). En la vista de la página, de esos scripts solo se muestra lo que usa.
-- **Plantillas de servidor**: cada vista es un bloque «▶ vista» enlazado en las dos direcciones (el método que la muestra la llama, y ella
-  llama a lo que usa). Se ven completas al visualizar la carpeta del proyecto; abierta sola, el botón **Importar dependencias** (o el menú
-  contextual «con dependencias») trae lo necesario: parciales, componentes e includes, el controlador o código que la muestra, el tipo de
-  `@model` / `@inject`, las rutas que usa y sus acciones, los modelos con los métodos que llama, y los filtros y tags propios.
-  - **Razor / Blazor** (`.cshtml`, `.razor`): `return View()` / `PartialView("x")` → `Views/Controlador/Acción.cshtml` (o `Shared`), view components
-    → `Components/X/Default.cshtml`; desde la vista: `@Model.Metodo()` (tipo de `@model`), `@inject`, `asp-action` / `asp-controller`,
-    `Url.Action`, `Html.ActionLink`, `asp-page-handler`, `<partial>`, `Html.PartialAsync`, `Component.InvokeAsync`, `<vc:x>`. En Blazor, el C# de
-    `@code { }` se analiza como la clase del componente, con `@onclick="Metodo"`, expresiones y componentes hijos `<Contador />`.
-  - **Blade** (`.blade.php`): `view('orders.index')` → la vista; `@include`, `@extends`, `@component`, `<x-componente>`, `route('nombre')` →
-    la acción de `routes/*.php` (`->name()` y `Route::resource`), `action([X::class, 'm'])`, `$obj->metodo()` (si el nombre es único).
-  - **Jinja / Django** (`.jinja`, `.j2`, y `.html` con `{% … %}`) y **Twig** (`.twig`): `render()`, `render_template()`, `template_name`,
-    `$this->render()` → la vista; `{% extends/include/import %}`, macros (bloques propios), `{% url 'x' %}` → `urls.py`, `url_for('x')` → la
-    función de Flask, `path('x')` → la ruta de Symfony, filtros y tags propios (`@register.filter`, `template_filter`, `TwigFilter`).
-- **React** (y Preact, Solid, Next.js…): los componentes son funciones o clases de `.tsx` / `.jsx`; `<Hijo />` se dibuja como una llamada.
-- **Angular**: la plantilla de cada componente (`template:` en línea o el `.html` de `templateUrl`, que se carga solo) es un bloque
-  «Componente · template» con flechas hacia los métodos de la clase que usa (`(click)`, `[prop]`, `{{ }}`, `*ngIf`, `@if`, `@for`, `@let`…),
-  hacia los componentes hijos por su selector, las directivas de atributo y el `transform` de los pipes (`| nombre`).
-- **C#**, **Java**, **Dart** y **PHP** comparten un analizador heurístico de lenguajes con llaves (cada uno con su dialecto:
-  `extends/implements`, constructores con nombre de Dart, `$this->`, `self::`, `parent::` y propiedades promovidas de PHP).
-  En PHP, el código suelto del archivo aparece como un bloque «▶ archivo.php».
-- **Go**: detecta structs, interfaces, funciones y métodos con receptor; las interfaces se implementan de forma implícita
-  (un tipo con todos los métodos de la interfaz aparece como implementación).
-- **Bash** y **PowerShell**: funciones y las llamadas entre ellas (una palabra cuenta como llamada solo en posición de comando).
-  PowerShell también entiende clases: `[Tipo]::new()`, `[Tipo]::Metodo()` y `$this.Metodo()`. El código suelto del script es un bloque «▶ archivo».
-- **GraphQL**: los tipos del esquema van al carril de datos; las operaciones y fragmentos al de flujo, con flechas a cada tipo que seleccionan.
-- **Protobuf**: mensajes (también anidados) y enums en el carril de datos; cada `service` es una interfaz y cada `rpc` un método que usa su petición y su respuesta.
-- **Kotlin**, **Swift**, **Rust** y **Scala** comparten un motor para lenguajes con declaraciones `nombre: Tipo`: clases/structs, interfaces/protocolos/traits,
-  `companion object`, `extension`, bloques `impl` (e `impl Trait for Tipo`, que marca la implementación), y llamadas `Tipo::new()` / `Self::…`.
-- **Ruby**: módulos, clases, `def self.x`, `Clase.new` (va al `initialize`), `@campo.metodo` y llamadas sin paréntesis; el código suelto es «▶ archivo.rb».
-- **Elixir**: cada `defmodule` es un contenedor; `def`/`defp` (con sus cláusulas unidas), `alias`, pipes `|>`, captures `&Mod.fun/1` y `%Struct{}`.
-- **Scala**: `class`/`case class`/`trait`/`object` (un `object` compañero aporta sus métodos a la clase), `extends … with …`, `def f: T = …`.
-- **C / C++**: clases, structs, enums e interfaces (clases con solo virtuales puros); métodos dentro de la clase o definidos fuera (`A::f`),
-  constructores, funciones libres de C, llamadas con `.`, `->` y `::`, y `new`/`make_unique`. Los `.h` y `.cpp` se unen por nombre de clase.
-- **SQL**: tablas y vistas en el carril de datos (con flechas por `REFERENCES` y por las tablas que lee cada vista); procedimientos, funciones
-  y triggers en el de flujo, con `EXEC`/`CALL`/`PERFORM` y `funcion(...)` como llamadas y `FROM`/`JOIN`/`INTO`/`UPDATE`/`DELETE` como uso de tablas.
-  Entiende T-SQL (`GO`, `[dbo].[x]`), PL/pgSQL (`$$ … $$`) y MySQL de forma aproximada.
-- **Objective-C**, **Lua**, **Groovy**, **R**, **VB.NET**, **F#**, **Haskell**, **Erlang**, **Perl**, **Zig**, **Julia** y **Solidity** comparten un
-  motor sencillo (`simpleEngine.ts`): cada lenguaje dice qué tipos y funciones declara y dónde terminan, y cómo se escriben sus llamadas.
-  - **Objective-C** (`.m`, `.mm`, y los `.h` con `@interface`): el `@interface` del .h y el `@implementation` del .m (y las categorías) son un
-    solo bloque; métodos por selector (`reserve:quantity:`), mensajes `[obj sel:x]`, `[[Tipo alloc] initCon:…]`, `[super …]`, propiedades e ivars.
-  - **Lua**: tablas usadas como clases (`function Cuenta:depositar()`, `Cuenta.new()`, `M = { f = function() … end }`), herencia con
-    `setmetatable(Hija, { __index = Base })` o `Base:extend()`, y `obj:metodo()`.
-  - **Groovy** (`.groovy`, `.gvy`, `.gradle`): clases, interfaces, traits y enums, métodos `def` o tipados, constructores y el código suelto del script.
-  - **R**: funciones `f <- function()`, clases **R6** (`X$new()` va a `initialize`, `self$m()`), **S4** (`setClass`, `setGeneric`, `setMethod`)
-    y **S3** (`UseMethod("f")` enlaza con `f.clase`); también cuentan las funciones pasadas por nombre (`sapply(x, f)`).
-  - **VB.NET**: `Class` / `Module` / `Interface` / `Structure` con su `End`, `Inherits` / `Implements`, `Sub`, `Function`, `Property`, `Sub New`,
-    `Me.` y `MyBase.`; no distingue mayúsculas. Lo de un `Module` se puede llamar sin calificar.
-  - **F#**: módulos, records, uniones, interfaces (`abstract member`), clases con constructor primario, `member this.X`, `interface X with`;
-    los cuerpos se delimitan por sangría y las llamadas sin paréntesis (`calcular pedido`, `|> List.sumBy subtotal`) también cuentan.
-  - **Haskell**: `data` / `newtype` (records), clases de tipos como interfaces e instancias que añaden sus métodos al tipo; cada función reúne su
-    firma y todas sus cláusulas, y una llamada a un método de clase va a todas sus instancias.
-  - **Erlang**: cada `-module` es un contenedor; funciones con todas sus cláusulas, `-record` (y `#r{}` lo usa), `-callback` / `-behaviour`,
-    `mod:f()`, `Mod:f()` y `fun f/1`.
-  - **Perl**: paquetes como clases (`package X;` o `package X { }`), `use parent` / `@ISA`, `Clase->new`, `$self->m()`, `$self->{campo}->m()`, `SUPER::`.
-  - **Zig**: `const X = struct { … }` con campos y funciones, `Self`, `X.init()` y bloques `test "…"`.
-  - **Julia**: `struct`, `abstract type` (como interfaz), `module`, funciones de bloque y de una línea; por el despacho múltiple cada método se
-    muestra como `f(::Tipo)` y una llamada a `f` va a todos.
-  - **Solidity**: contratos, interfaces, librerías, structs, `is A, B`, `constructor`, modificadores (una función que usa `onlyOwner` lo llama) y `new`.
-- Todos ellos, igual que el de **Python**, son heurísticos (sin compilar): detectan tipos, miembros y llamadas, y resuelven receptores
-  usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
-  o con sobrecargas ambiguas.
+- **TypeScript / JavaScript**: uses the official TypeScript compiler (bundled with the extension) and its *type checker*,
+  so it resolves imports across files, `new Class()`, `this.field.method()` and functions passed as callbacks.
+- **Vue / Svelte / Astro**: the `<script>` (or Astro's frontmatter) is analyzed as TypeScript/JavaScript, keeping the file's line numbers.
+  Vue's Options API is supported too (`methods`, `computed`, `watch` and `this.method()`). The template is shown as a
+  «Component · template» block with arrows to the functions it uses (events, interpolations, directives) and to child components.
+- **HTML**: each page is a «▶ page.html» block with arrows to the functions called by its inline handlers
+  (`onclick`, `onsubmit`…), Alpine.js (`@click`, `x-on:`, `x-data`, `x-init`…) and htmx (`hx-on:`), and to the top-level code of its
+  `<script>` tags. Inline `<script>` tags are analyzed as JavaScript with the .html line numbers, and local `<script src>` files are loaded automatically
+  (`/js/x.js` from the workspace root; CDN scripts are ignored). In the page view, only what the page uses from those scripts is shown.
+- **Server templates**: each view is a «▶ view» block linked both ways (the method that renders it calls it, and it
+  calls what it uses). They are shown in full when visualizing the project folder; opened alone, the **Import dependencies** button (or the
+  «with dependencies» context menu) brings in what is needed: partials, components and includes, the controller or code that renders it, the
+  `@model` / `@inject` type, the routes it uses and their actions, the models with the methods it calls, and custom filters and tags.
+  - **Razor / Blazor** (`.cshtml`, `.razor`): `return View()` / `PartialView("x")` → `Views/Controller/Action.cshtml` (or `Shared`), view components
+    → `Components/X/Default.cshtml`; from the view: `@Model.Method()` (the `@model` type), `@inject`, `asp-action` / `asp-controller`,
+    `Url.Action`, `Html.ActionLink`, `asp-page-handler`, `<partial>`, `Html.PartialAsync`, `Component.InvokeAsync`, `<vc:x>`. In Blazor, the C# in
+    `@code { }` is analyzed as the component class, with `@onclick="Method"`, expressions and child components `<Counter />`.
+  - **Blade** (`.blade.php`): `view('orders.index')` → the view; `@include`, `@extends`, `@component`, `<x-component>`, `route('name')` →
+    the action in `routes/*.php` (`->name()` and `Route::resource`), `action([X::class, 'm'])`, `$obj->method()` (when the name is unique).
+  - **Jinja / Django** (`.jinja`, `.j2`, and `.html` with `{% … %}`) and **Twig** (`.twig`): `render()`, `render_template()`, `template_name`,
+    `$this->render()` → the view; `{% extends/include/import %}`, macros (blocks of their own), `{% url 'x' %}` → `urls.py`, `url_for('x')` → the
+    Flask function, `path('x')` → the Symfony route, custom filters and tags (`@register.filter`, `template_filter`, `TwigFilter`).
+- **React** (and Preact, Solid, Next.js…): components are functions or classes in `.tsx` / `.jsx`; `<Child />` is drawn as a call.
+- **Angular**: each component's template (inline `template:` or the `templateUrl` .html, loaded automatically) is a
+  «Component · template» block with arrows to the class methods it uses (`(click)`, `[prop]`, `{{ }}`, `*ngIf`, `@if`, `@for`, `@let`…),
+  to child components by selector, attribute directives and pipes' `transform` (`| name`).
+- **C#**, **Java**, **Dart** and **PHP** share a heuristic analyzer for brace languages (each with its own dialect:
+  `extends/implements`, Dart named constructors, PHP's `$this->`, `self::`, `parent::` and promoted properties).
+  In PHP, loose code in the file appears as a «▶ file.php» block.
+- **Go**: detects structs, interfaces, functions and methods with receivers; interfaces are implemented implicitly
+  (a type with all of an interface's methods shows up as an implementation).
+- **Bash** and **PowerShell**: functions and the calls between them (a word counts as a call only in command position).
+  PowerShell classes are understood too: `[Type]::new()`, `[Type]::Method()` and `$this.Method()`. Loose script code is a «▶ file» block.
+- **GraphQL**: schema types go to the data lane; operations and fragments to the flow lane, with arrows to every type they select.
+- **Protobuf**: messages (nested too) and enums in the data lane; each `service` is an interface and each `rpc` a method that uses its request and response.
+- **Kotlin**, **Swift**, **Rust** and **Scala** share an engine for languages with `name: Type` declarations: classes/structs, interfaces/protocols/traits,
+  `companion object`, `extension`, `impl` blocks (and `impl Trait for Type`, which marks the implementation), and `Type::new()` / `Self::…` calls.
+- **Ruby**: modules, classes, `def self.x`, `Class.new` (goes to `initialize`), `@field.method` and calls without parentheses; loose code is «▶ file.rb».
+- **Elixir**: each `defmodule` is a container; `def`/`defp` (with their clauses merged), `alias`, `|>` pipes, `&Mod.fun/1` captures and `%Struct{}`.
+- **Scala**: `class`/`case class`/`trait`/`object` (a companion `object` adds its methods to the class), `extends … with …`, `def f: T = …`.
+- **C / C++**: classes, structs, enums and interfaces (classes with only pure virtuals); methods inside the class or defined outside (`A::f`),
+  constructors, C free functions, calls through `.`, `->` and `::`, and `new`/`make_unique`. `.h` and `.cpp` files are merged by class name.
+- **SQL**: tables and views in the data lane (with arrows for `REFERENCES` and for the tables each view reads); procedures, functions
+  and triggers in the flow lane, with `EXEC`/`CALL`/`PERFORM` and `function(...)` as calls and `FROM`/`JOIN`/`INTO`/`UPDATE`/`DELETE` as table usage.
+  T-SQL (`GO`, `[dbo].[x]`), PL/pgSQL (`$$ … $$`) and MySQL are understood approximately.
+- **Objective-C**, **Lua**, **Groovy**, **R**, **VB.NET**, **F#**, **Haskell**, **Erlang**, **Perl**, **Zig**, **Julia** and **Solidity** share a
+  simple engine (`simpleEngine.ts`): each language says which types and functions it declares and where they end, and how its calls are written.
+  - **Objective-C** (`.m`, `.mm`, and `.h` files with `@interface`): the `@interface` in the .h and the `@implementation` in the .m (and categories) form a
+    single block; methods by selector (`reserve:quantity:`), `[obj sel:x]` messages, `[[Type alloc] initWith:…]`, `[super …]`, properties and ivars.
+  - **Lua**: tables used as classes (`function Account:deposit()`, `Account.new()`, `M = { f = function() … end }`), inheritance with
+    `setmetatable(Child, { __index = Base })` or `Base:extend()`, and `obj:method()`.
+  - **Groovy** (`.groovy`, `.gvy`, `.gradle`): classes, interfaces, traits and enums, `def` or typed methods, constructors and loose script code.
+  - **R**: `f <- function()` functions, **R6** classes (`X$new()` goes to `initialize`, `self$m()`), **S4** (`setClass`, `setGeneric`, `setMethod`)
+    and **S3** (`UseMethod("f")` links to `f.class`); functions passed by name count too (`sapply(x, f)`).
+  - **VB.NET**: `Class` / `Module` / `Interface` / `Structure` with their `End`, `Inherits` / `Implements`, `Sub`, `Function`, `Property`, `Sub New`,
+    `Me.` and `MyBase.`; case-insensitive. Members of a `Module` can be called unqualified.
+  - **F#**: modules, records, unions, interfaces (`abstract member`), classes with primary constructors, `member this.X`, `interface X with`;
+    bodies are delimited by indentation, and calls without parentheses (`calculate order`, `|> List.sumBy subtotal`) count too.
+  - **Haskell**: `data` / `newtype` (records), type classes as interfaces and instances that add their methods to the type; each function gathers its
+    signature and all its clauses, and a call to a class method goes to all its instances.
+  - **Erlang**: each `-module` is a container; functions with all their clauses, `-record` (and `#r{}` uses it), `-callback` / `-behaviour`,
+    `mod:f()`, `Mod:f()` and `fun f/1`.
+  - **Perl**: packages as classes (`package X;` or `package X { }`), `use parent` / `@ISA`, `Class->new`, `$self->m()`, `$self->{field}->m()`, `SUPER::`.
+  - **Zig**: `const X = struct { … }` with fields and functions, `Self`, `X.init()` and `test "…"` blocks.
+  - **Julia**: `struct`, `abstract type` (as an interface), `module`, block and one-line functions; because of multiple dispatch each method is
+    shown as `f(::Type)` and a call to `f` goes to all of them.
+  - **Solidity**: contracts, interfaces, libraries, structs, `is A, B`, `constructor`, modifiers (a function that uses `onlyOwner` calls it) and `new`.
+- All of them, like the **Python** one, are heuristic (no compilation): they detect types, members and calls, and resolve receivers
+  using the types of fields, properties, parameters, locals and implemented interfaces. They can miss things in very dynamic code
+  or with ambiguous overloads.
+- When the language's own extension is installed, calls are refined with its call hierarchy (`hrc.exactResolution`); the badge in the view says whether
+  the result is **exact**, **mixed** or **approximate**.
 
-## Idiomas
+## Languages
 
-La extensión está en **inglés** y **español** y sigue el idioma de VS Code (*Configure Display Language*): comandos, ajustes, mensajes, barra de estado y toda la vista. Los textos fuente están en inglés; las traducciones al español viven en:
+The interface is available in **English** and **Spanish** and follows VS Code's display language (*Configure Display Language*): commands, settings, messages, status bar and the whole view. Source strings are in English; the Spanish translations live in:
 
-- `package.nls.json` / `package.nls.es.json`: títulos de comandos, descripciones de ajustes y descripción de la extensión (`%clave%` en package.json).
-- `l10n/bundle.l10n.es.json`: mensajes de la extensión (`vscode.l10n.t`) y textos de la vista (`t()` en `media/main.js` y `src/webviewHtml.ts`; el host le pasa el bundle a la vista).
+- `package.nls.json` / `package.nls.es.json`: command titles, setting descriptions and the extension description (`%key%` in package.json).
+- `l10n/bundle.l10n.es.json`: extension messages (`vscode.l10n.t`) and view strings (`t()` in `media/main.js` and `src/webviewHtml.ts`; the host passes the bundle to the view).
 
-`npm test` comprueba que cada texto tenga su traducción con los mismos marcadores `{0}`. Para otro idioma basta con añadir `package.nls.<idioma>.json` y `l10n/bundle.l10n.<idioma>.json`.
+`npm test` checks that every string has a translation with the same `{0}` placeholders. Adding another language only takes a `package.nls.<lang>.json` and an `l10n/bundle.l10n.<lang>.json`.
 
-## Configuración
+## Settings
 
-| Ajuste | Por defecto | Descripción |
+| Setting | Default | Description |
 | --- | --- | --- |
-| `hrc.maxFiles` | 400 | Máximo de archivos al visualizar carpetas |
-| `hrc.exclude` | `node_modules, bin, obj, dist…` | Glob de exclusión |
-| `hrc.codeLinesPerBlock` | 18 | Líneas visibles por bloque antes de scroll |
-| `hrc.maxBlockWidth` | 640 | Ancho máximo de un bloque en px; las líneas más largas se parten |
-| `hrc.showFunctionTypeUsage` | false | Mostrar por defecto las flechas función → tipo |
+| `hrc.maxFiles` | 400 | Maximum number of files when visualizing folders |
+| `hrc.exclude` | `node_modules, bin, obj, dist…` | Exclusion glob |
+| `hrc.codeLinesPerBlock` | 18 | Visible lines per block before scrolling |
+| `hrc.maxBlockWidth` | 640 | Maximum block width in px; longer lines wrap |
+| `hrc.showFunctionTypeUsage` | false | Show function → type arrows by default |
+| `hrc.exactResolution` | true | Resolve calls with the installed language extension (call hierarchy); falls back to the heuristic analyzer |
+| `hrc.askImportDependencies` | true | Ask whether to import dependencies when opening the view of a C, C++ or protobuf file |
 
-## Desarrollo
+## Development
 
 ```bash
 npm install
-npm run build      # compila a dist/
-npm test           # prueba los analizadores con samples/ (y que package.json esté sincronizado)
-npm run sync:languages  # actualiza package.json después de editar src/languages.json
-npm run preview    # genera preview.html para ver la vista en un navegador (-- <carpeta> --es: en español)
-npm run package    # genera el .vsix
+npm run build      # builds to dist/
+npm test           # tests the analyzers against samples/ (and that package.json is in sync)
+npm run sync:languages  # updates package.json after editing src/languages.json
+npm run preview    # writes preview.html to see the view in a browser (-- <folder> --es: in Spanish)
+npm run package    # builds the .vsix
+node scripts/make-icon.mjs  # regenerates media/icon.png
 ```
 
-Pulsa `F5` en VS Code para abrir una ventana de desarrollo con la carpeta `samples/`.
+Press `F5` in VS Code to open a development window with the `samples/` folder.
 
-### Publicar
+### Publishing
 
-Sube `"version"` en package.json, haz push y crea un release en GitHub con la etiqueta `vX.Y.Z` (la misma versión). El flujo `.github/workflows/publish.yml` corre las pruebas, empaqueta y publica en el VS Code Marketplace (trusted publishing por OIDC, sin token) y en Open VSX (secreto `OVSX_PAT` del repositorio; sin él se salta), y adjunta el `.vsix` al release.
+Bump `"version"` in package.json, push, and create a GitHub release tagged `vX.Y.Z` (the same version). The `.github/workflows/publish.yml` workflow runs the tests, packages, publishes to the VS Code Marketplace (trusted publishing over OIDC, no token) and to Open VSX (repository secret `OVSX_PAT`; skipped without it), and attaches the `.vsix` to the release. A version that is already published on one of them is skipped.
+
+## License
+
+[MIT](LICENSE)

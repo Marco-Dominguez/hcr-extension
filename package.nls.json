@@ -1,6 +1,6 @@
 {
   "description": "Visualize your code as a horizontal story: blocks ordered left to right by execution flow, with call arrows and relationships between data structures. Supports 40+ languages.",
-  "customEditor.displayName": "Horizontal story (HCR)",
+  "customEditor.displayName": "Horizontal story (HRC)",
   "command.toggleView": "Toggle normal view / horizontal story",
   "command.visualizeFolder": "Visualize folder as a horizontal story",
   "command.visualizeWithDependencies": "Visualize as a horizontal story with dependencies",

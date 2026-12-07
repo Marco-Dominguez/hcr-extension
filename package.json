@@ -2,8 +2,9 @@
   "name": "horizontal-code-reader",
   "displayName": "HCR – Horizontal Code Reader",
   "description": "%description%",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "marco-dominguez",
+  "icon": "media/icon.png",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -47,13 +47,13 @@ jobs:
           echo "VSIX=$(ls *.vsix | head -n 1)" >> "$GITHUB_ENV"
 
       - name: Publicar en VS Code Marketplace (OIDC)
-        run: npx vsce publish --oidc --packagePath "$VSIX"
+        run: npx vsce publish --oidc --skip-duplicate --packagePath "$VSIX"
 
       - name: Publicar en Open VSX
         if: env.OVSX_PAT != ''
         run: |
           npx --yes ovsx create-namespace marco-dominguez -p "$OVSX_PAT" || echo "El namespace ya existe"
-          npx --yes ovsx publish "$VSIX" -p "$OVSX_PAT"
+          npx --yes ovsx publish "$VSIX" -p "$OVSX_PAT" --skip-duplicate
 
       - name: Adjuntar el .vsix al release
         if: github.event_name == 'release'
