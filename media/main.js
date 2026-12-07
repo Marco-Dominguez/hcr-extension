@@ -7,28 +7,39 @@
   // eslint-disable-next-line no-undef
   const vscode = acquireVsCodeApi();
 
+  /** Traducciones: el host incrusta el bundle de vscode.l10n (vacío = inglés). */
+  const L10N = (() => {
+    try {
+      return JSON.parse(document.getElementById('l10n')?.textContent || '{}');
+    } catch {
+      return {};
+    }
+  })();
+  /** @param {string} s @param {...any} a */
+  const t = (s, ...a) => String(Object.prototype.hasOwnProperty.call(L10N, s) ? L10N[s] : s).replace(/\{(\d+)\}/g, (m, i) => (a[+i] !== undefined ? String(a[+i]) : m));
+
   const FLOW = new Set(['function', 'method', 'constructor']);
   const KIND_LABEL = {
-    function: 'función',
-    method: 'método',
-    constructor: 'constructor',
-    class: 'clase',
-    interface: 'interfaz',
-    type: 'tipo',
-    enum: 'enum',
-    struct: 'struct',
-    record: 'record',
+    function: t('function'),
+    method: t('method'),
+    constructor: t('constructor'),
+    class: t('class'),
+    interface: t('interface'),
+    type: t('type'),
+    enum: t('enum'),
+    struct: t('struct'),
+    record: t('record'),
   };
   const KIND_PLURAL = {
-    function: 'Funciones',
-    method: 'Métodos',
-    constructor: 'Constructores',
-    class: 'Clases',
-    interface: 'Interfaces',
-    type: 'Tipos',
-    enum: 'Enums',
-    struct: 'Structs',
-    record: 'Records',
+    function: t('Functions'),
+    method: t('Methods'),
+    constructor: t('Constructors'),
+    class: t('Classes'),
+    interface: t('Interfaces'),
+    type: t('Types'),
+    enum: t('Enums'),
+    struct: t('Structs'),
+    record: t('Records'),
   };
   const KIND_ORDER = ['function', 'method', 'constructor', 'class', 'interface', 'type', 'enum', 'struct', 'record'];
 
@@ -331,7 +342,7 @@
         if (k > 0) lines.push('');
         if (!part) return;
         const text = esc(part);
-        if (tk.ref) lines[lines.length - 1] += `<span class="${tk.c} t-ref" data-ref="${esc(tk.ref)}" title="Ir a ${text}">${text}</span>`;
+        if (tk.ref) lines[lines.length - 1] += `<span class="${tk.c} t-ref" data-ref="${esc(tk.ref)}" title="${esc(t('Go to {0}', text))}">${text}</span>`;
         else lines[lines.length - 1] += tk.c ? `<span class="${tk.c}">${text}</span>` : text;
       });
     }
@@ -482,20 +493,20 @@
     el.style.width = width + 'px';
     el.innerHTML = `
       <div class="card-head" title="${esc(n.signature || n.label)}">
-        ${step ? `<span class="step" title="Paso ${step} del recorrido">${step}</span>` : ''}
+        ${step ? `<span class="step" title="${t('Step {0} of the walkthrough', step)}">${step}</span>` : ''}
         <span class="kico">${kindIcon(n.kind)}</span>
         <span class="card-title">${titleHtml}</span>
         <span class="kind-label">${KIND_LABEL[n.kind] || n.kind}</span>
         <span class="card-tools">
-          <button class="tool" data-act="open" title="Abrir en el editor, al lado (doble clic)" aria-label="Abrir en el editor">${svgIcon(ICONS.open, 14, 1.3)}</button>
-          <button class="tool" data-act="collapse" title="Colapsar / expandir" aria-label="Colapsar bloque">${svgIcon(ICONS.chevron, 14, 1.5)}</button>
+          <button class="tool" data-act="open" title="${t('Open in the editor, to the side (double-click)')}" aria-label="${t('Open in the editor')}">${svgIcon(ICONS.open, 14, 1.3)}</button>
+          <button class="tool" data-act="collapse" title="${t('Collapse / expand')}" aria-label="${t('Collapse block')}">${svgIcon(ICONS.chevron, 14, 1.5)}</button>
         </span>
       </div>
       <div class="card-sub">
         <span class="file" data-act="open" title="${esc(n.file)}">${esc(baseName(n.file))}:${n.line + 1}</span>
         ${tags.filter(Boolean).map((t) => `<span class="tag">${t}</span>`).join('')}
-        ${wrapped ? `<span class="wrapflag" title="Hay líneas más largas que el ancho máximo (hrc.maxBlockWidth); se muestran partidas">${svgIcon(ICONS.wrap, 12, 1.4)}ajuste</span>` : ''}
-        <span class="stat"><span class="s-out ${outN ? 'has' : ''}" title="${isFlow(n) ? 'Llama a' : 'Depende de'}">→ ${outN}</span><span class="s-in ${inN ? 'has' : ''}" title="${isFlow(n) ? 'Llamado por' : 'Usado por'}">← ${inN}</span></span>
+        ${wrapped ? `<span class="wrapflag" title="${t('Some lines are longer than the maximum width (hrc.maxBlockWidth); they are shown wrapped')}">${svgIcon(ICONS.wrap, 12, 1.4)}${t('wrap')}</span>` : ''}
+        <span class="stat"><span class="s-out ${outN ? 'has' : ''}" title="${isFlow(n) ? t('Calls') : t('Depends on')}">→ ${outN}</span><span class="s-in ${inN ? 'has' : ''}" title="${isFlow(n) ? t('Called by') : t('Used by')}">← ${inN}</span></span>
       </div>
       <div class="card-code" style="--no-w:${noW}px">${rows}</div>`;
     const pre = /** @type {HTMLElement} */ (el.querySelector('.card-code'));
@@ -570,7 +581,7 @@
       maxX = Math.max(maxX, r.w);
     }
     if (singles.length) {
-      if (multi.length) acc.labels.push({ x: 0, y: y - 30, text: 'Sin relaciones en este carril', small: true });
+      if (multi.length) acc.labels.push({ x: 0, y: y - 30, text: t('No relationships in this lane'), small: true });
       const rowMax = Math.max(maxX, 4 * (MIN_W + 60), 1400);
       const list = singles.map((id) => nodeById.get(id)).sort(byFileLine);
       let x = 0;
@@ -741,12 +752,12 @@
 
     let y = 0;
     if (flowNodes.length) {
-      acc.labels.push({ x: 0, y: y, text: 'Flujo de ejecución' });
+      acc.labels.push({ x: 0, y: y, text: t('Execution flow') });
       y += 34;
       y += layoutLane(flowNodes, flowEdges, y, acc) + LANE_GAP;
     }
     if (dataNodes.length) {
-      acc.labels.push({ x: 0, y: y, text: 'Estructuras de datos · quién usa a quién' });
+      acc.labels.push({ x: 0, y: y, text: t('Data structures · who uses whom') });
       y += 34;
       y += layoutLane(dataNodes, dataEdges, y, acc);
     }
@@ -770,8 +781,8 @@
     emptyEl.classList.toggle('hidden', vis.length > 0);
     if (!vis.length) {
       emptyEl.querySelector('.big').textContent = graph.nodes.length
-        ? 'Todos los bloques están ocultos por los filtros'
-        : 'No se encontraron funciones, clases ni interfaces';
+        ? t('All blocks are hidden by the filters')
+        : t('No functions, classes or interfaces were found');
     }
   }
 
@@ -860,7 +871,7 @@
       p.dataset.base = baseMarker(e.kind);
       p.setAttribute('marker-end', `url(#${baseMarker(e.kind)})`);
       const title = document.createElementNS(SVGNS, 'title');
-      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ` · línea ${e.line + 1}` : ''}${e.count > 1 ? ` (×${e.count})` : ''}${!e.exact && fromN.language !== 'typescript' && fromN.language !== 'javascript' ? ' · aprox.' : ''}${e.exact ? ' · exacta' : ''}${e.mode === 'go' ? ' · goroutine (go)' : e.mode === 'defer' ? ' · diferida (defer)' : ''}`;
+      title.textContent = `${fromN.label} ${edgeVerb(e.kind)} ${toN.label}${typeof e.line === 'number' ? ' · ' + t('line {0}', e.line + 1) : ''}${e.count > 1 ? ` (×${e.count})` : ''}${!e.exact && fromN.language !== 'typescript' && fromN.language !== 'javascript' ? ' · ' + t('approx.') : ''}${e.exact ? ' · ' + t('exact call') : ''}${e.mode === 'go' ? ' · goroutine (go)' : e.mode === 'defer' ? ' · ' + t('deferred (defer)') : ''}`;
       p.appendChild(title);
       svg.appendChild(p);
     }
@@ -868,7 +879,7 @@
   }
 
   const baseMarker = (k) => (k === 'call' ? 'm-call' : k === 'extends' || k === 'implements' ? 'm-ext' : 'm-uses');
-  const edgeVerb = (k) => ({ call: 'llama a', uses: 'usa', extends: 'extiende', implements: 'implementa' })[k] || k;
+  const edgeVerb = (k) => ({ call: t('calls'), uses: t('uses'), extends: t('extends'), implements: t('implements') })[k] || k;
 
   function edgePath(a, b, self, isCross, sy) {
     const sx = a.x + a.w;
@@ -1002,8 +1013,8 @@
     if (n) {
       const r = related(id);
       liveEl.textContent = isFlow(n)
-        ? `${n.label}, llama a ${r.callees.size}, llamado por ${r.callers.size}`
-        : `${n.label}, usado por ${r.users.size}`;
+        ? t('{0}, calls {1}, called by {2}', n.label, r.callees.size, r.callers.size)
+        : t('{0}, used by {1}', n.label, r.users.size);
     }
     if (id && opts.center) centerOn(id, true);
     else if (id && opts.reveal) revealIfOffscreen(id);
@@ -1029,30 +1040,30 @@
     setPressed(detailsBtn, ui.details);
     if (!ui.details) return;
     const n = ui.selected ? nodeById.get(ui.selected) : null;
-    let html = `<div class="d-head">Detalles</div>`;
+    let html = `<div class="d-head">${t('Details')}</div>`;
     if (!n) {
       const flows = graph.nodes.filter(isFlow).length;
       const datas = graph.nodes.length - flows;
       const entries = graph.nodes.filter((x) => isFlow(x) && !callsIn(x.id).length && callsOut(x.id).length).sort(byFileLine);
       html += `<div class="d-hint">
-          <p>Selecciona un bloque para ver qué llama, quién lo llama y qué tipos usa.</p>
-          <b>${flows}</b> funciones/métodos · <b>${datas}</b> estructuras de datos${graph.files.length > 1 ? ` · <b>${graph.files.length}</b> archivos` : ''}
+          <p>${t('Select a block to see what it calls, who calls it and which types it uses.')}</p>
+          ${t('{0} functions/methods', `<b>${flows}</b>`)} · ${t('{0} data structures', `<b>${datas}</b>`)}${graph.files.length > 1 ? ' · ' + t('{0} files', `<b>${graph.files.length}</b>`) : ''}
         </div>`;
-      html += sectionHtml('entries', 'Puntos de entrada', listHtml(entries.map((x) => itemHtml(x, stepOf.has(x.id) ? 'paso ' + stepOf.get(x.id) : '')), 'Sin entradas detectadas'), entries.length);
+      html += sectionHtml('entries', t('Entry points'), listHtml(entries.map((x) => itemHtml(x, stepOf.has(x.id) ? t('step {0}', stepOf.get(x.id)) : '')), t('No entry points detected')), entries.length);
       html += sectionHtml(
         'keys',
-        'Atajos',
+        t('Shortcuts'),
         `<div class="d-hint"><div class="keys">
-          <kbd>Clic</kbd><span>Seleccionar y resaltar relaciones</span>
-          <kbd>Arrastrar</kbd><span>Mover el lienzo (también sobre las tarjetas)</span>
-          <kbd>← →</kbd><span>Recorrer en orden de ejecución</span>
-          <kbd>Alt+← →</kbd><span>Ir al llamador / al primer llamado</span>
-          <kbd>Doble clic</kbd><span>Abrir el código al lado</span>
-          <kbd>F12</kbd><span>Ir a la definición en el texto</span>
-          <kbd>Ctrl+F</kbd><span>Buscar bloque</span>
-          <kbd>Ctrl+rueda</kbd><span>Zoom · <kbd>F</kbd> ajustar</span>
-          <kbd>C</kbd><span>Colapsar / expandir todo</span>
-          <kbd>Esc</kbd><span>Limpiar selección</span>
+          <kbd>${t('Click')}</kbd><span>${t('Select and highlight relationships')}</span>
+          <kbd>${t('Drag')}</kbd><span>${t('Move the canvas (also over the cards)')}</span>
+          <kbd>← →</kbd><span>${t('Walk in execution order')}</span>
+          <kbd>Alt+← →</kbd><span>${t('Go to the caller / the first callee')}</span>
+          <kbd>${t('Double-click')}</kbd><span>${t('Open the code to the side')}</span>
+          <kbd>F12</kbd><span>${t('Go to the definition in the text')}</span>
+          <kbd>Ctrl+F</kbd><span>${t('Find block')}</span>
+          <kbd>${t('Ctrl+wheel')}</kbd><span>Zoom · <kbd>F</kbd> ${t('fit')}</span>
+          <kbd>C</kbd><span>${t('Collapse / expand all')}</span>
+          <kbd>Esc</kbd><span>${t('Clear selection')}</span>
         </div></div>`,
         null,
       );
@@ -1066,7 +1077,7 @@
     const owner = n.parent ? nodeById.get(n.parent) : null;
     const lineOf = (from, to) => {
       const e = (out.get(from) || []).find((x) => x.to === to && x.kind !== 'member');
-      return e && typeof e.line === 'number' ? `línea ${e.line + 1}${e.count > 1 ? ' ×' + e.count : ''}` : '';
+      return e && typeof e.line === 'number' ? t('line {0}', e.line + 1) + (e.count > 1 ? ' ×' + e.count : '') : '';
     };
     const step = stepOf.get(n.id);
     html += `<div class="d-body" style="--c: var(--k-${n.kind})">
@@ -1074,14 +1085,14 @@
         <h2>${esc(n.label)}</h2>
         <div class="d-sig">${esc(n.signature || n.label)}</div>
         <div class="d-row">
-          <button class="btn primary" data-act="open-sel">Abrir en el editor</button>
-          <button class="btn" data-act="center-sel">Centrar</button>
+          <button class="btn primary" data-act="open-sel">${t('Open in the editor')}</button>
+          <button class="btn" data-act="center-sel">${t('Center')}</button>
         </div>
         ${
           step
-            ? `<div class="d-walk"><span class="lbl">Recorrido</span><span>paso ${step} de ${steps.length}</span><span class="grow"></span>
-               <button class="tb icon" data-act="step-prev" title="Paso anterior (←)" aria-label="Paso anterior">${svgIcon(ICONS.prev, 14, 1.5)}</button>
-               <button class="tb icon" data-act="step-next" title="Paso siguiente (→)" aria-label="Paso siguiente">${svgIcon(ICONS.next, 14, 1.5)}</button></div>`
+            ? `<div class="d-walk"><span class="lbl">${t('Walkthrough')}</span><span>${t('step {0} of {1}', step, steps.length)}</span><span class="grow"></span>
+               <button class="tb icon" data-act="step-prev" title="${t('Previous step')} (←)" aria-label="${t('Previous step')}">${svgIcon(ICONS.prev, 14, 1.5)}</button>
+               <button class="tb icon" data-act="step-next" title="${t('Next step')} (→)" aria-label="${t('Next step')}">${svgIcon(ICONS.next, 14, 1.5)}</button></div>`
             : ''
         }
       </div>`;
@@ -1095,23 +1106,23 @@
             return `<button data-goto="${esc(id)}" class="${id === n.id ? 'cur' : ''}"><span class="x">${i + 1}</span>${esc(x.label)}</button>`;
           })
           .join('')}</div>`;
-        html += sectionHtml('path', 'Ruta desde la entrada', crumbs, path.length);
+        html += sectionHtml('path', t('Path from the entry point'), crumbs, path.length);
       }
-      if (owner) html += sectionHtml('owner', 'Pertenece a', listHtml([itemHtml(owner)], ''), null);
-      const outs = [...r.callees].map((x) => itemHtml(nodeById.get(x), directOut.has(x) ? lineOf(n.id, x) : 'indirecta'));
-      const ins = [...r.callers].map((x) => itemHtml(nodeById.get(x), directIn.has(x) ? lineOf(x, n.id) : 'indirecta'));
-      html += sectionHtml('out', ui.chain ? 'Llama a (cadena)' : 'Llama a', listHtml(outs, 'No llama a otros bloques'), outs.length);
-      html += sectionHtml('in', ui.chain ? 'Llamado por (cadena)' : 'Llamado por', listHtml(ins, 'Punto de entrada: nadie lo llama'), ins.length);
+      if (owner) html += sectionHtml('owner', t('Belongs to'), listHtml([itemHtml(owner)], ''), null);
+      const outs = [...r.callees].map((x) => itemHtml(nodeById.get(x), directOut.has(x) ? lineOf(n.id, x) : t('indirect')));
+      const ins = [...r.callers].map((x) => itemHtml(nodeById.get(x), directIn.has(x) ? lineOf(x, n.id) : t('indirect')));
+      html += sectionHtml('out', ui.chain ? t('Calls (chain)') : t('Calls'), listHtml(outs, t('Does not call other blocks')), outs.length);
+      html += sectionHtml('in', ui.chain ? t('Called by (chain)') : t('Called by'), listHtml(ins, t('Entry point: nobody calls it')), ins.length);
       const deps = [...r.deps].map((x) => itemHtml(nodeById.get(x), lineOf(n.id, x)));
-      html += sectionHtml('deps', 'Tipos que usa', listHtml(deps, 'No usa tipos del proyecto'), deps.length);
+      html += sectionHtml('deps', t('Types it uses'), listHtml(deps, t('Uses no project types')), deps.length);
     } else {
       const members = [...r.members].filter((x) => nodeById.get(x)?.parent === n.id).map((x) => itemHtml(nodeById.get(x)));
-      if (members.length) html += sectionHtml('members', 'Miembros', listHtml(members, ''), members.length);
+      if (members.length) html += sectionHtml('members', t('Members'), listHtml(members, ''), members.length);
       const deps = [...r.deps].map((x) => itemHtml(nodeById.get(x), lineOf(n.id, x)));
-      html += sectionHtml('deps', 'Usa / extiende', listHtml(deps, 'No depende de otros tipos'), deps.length);
+      html += sectionHtml('deps', t('Uses / extends'), listHtml(deps, t('Does not depend on other types')), deps.length);
     }
     const users = [...r.users].map((x) => itemHtml(nodeById.get(x), lineOf(x, n.id)));
-    html += sectionHtml('users', 'Dónde se usa', listHtml(users, 'Ningún bloque lo usa'), users.length);
+    html += sectionHtml('users', t('Where it is used'), listHtml(users, t('No block uses it')), users.length);
     details.innerHTML = html;
     bindDetailItems();
   }
@@ -1451,7 +1462,7 @@
   }
   const mostlyCollapsed = () => ui.collapsed.size >= Math.max(1, graph.nodes.length / 2);
   function updateCollapseLabel() {
-    collapseLabel.textContent = mostlyCollapsed() ? 'Expandir todo' : 'Colapsar todo';
+    collapseLabel.textContent = mostlyCollapsed() ? t('Expand all') : t('Collapse all');
   }
 
   // ---------------------------------------------------------------- búsqueda
@@ -1502,12 +1513,14 @@
     const q = ui.search;
     searchCount.classList.toggle('none', !!q && !matches.length);
     searchCount.textContent = !q
-      ? 'Sin búsqueda'
+      ? t('No search')
       : !matches.length
-        ? 'Sin resultados'
+        ? t('No results')
         : ui.matchIdx >= 0
-          ? `${ui.matchIdx + 1} de ${matches.length}`
-          : `${matches.length} resultado${matches.length > 1 ? 's' : ''}`;
+          ? t('{0} of {1}', ui.matchIdx + 1, matches.length)
+          : matches.length > 1
+            ? t('{0} results', matches.length)
+            : t('1 result');
   }
   function nextMatch(dir = 1) {
     if (!matches.length) return;
@@ -1551,7 +1564,7 @@
       .map((k) => {
         const c = graph.nodes.filter((n) => n.kind === k).length;
         const onK = !ui.hiddenKinds.has(k);
-        return `<button class="chip" data-kind="${k}" aria-pressed="${onK}" title="Mostrar u ocultar: ${KIND_PLURAL[k]}" style="--c: var(--k-${k})"><span class="sw"></span>${KIND_PLURAL[k]}<span class="n">${c}</span></button>`;
+        return `<button class="chip" data-kind="${k}" aria-pressed="${onK}" title="${t('Show or hide: {0}', KIND_PLURAL[k])}" style="--c: var(--k-${k})"><span class="sw"></span>${KIND_PLURAL[k]}<span class="n">${c}</span></button>`;
       })
       .join('');
     legend.querySelectorAll('.chip').forEach((ch) =>
@@ -1568,13 +1581,13 @@
 
     const files = graph.files.filter((f) => graph.nodes.some((n) => n.file === f));
     const hiddenCount = files.filter((f) => ui.hiddenFiles.has(f)).length;
-    filesLabel.textContent = hiddenCount ? `Archivos ${files.length - hiddenCount}/${files.length}` : `Archivos (${files.length})`;
+    filesLabel.textContent = hiddenCount ? t('Files {0}/{1}', files.length - hiddenCount, files.length) : t('Files ({0})', files.length);
     filesBtn.classList.toggle('toggle', hiddenCount > 0);
     setPressed(filesBtn, hiddenCount > 0);
     filesBtn.parentElement.classList.toggle('hidden', files.length <= 1);
     const common = commonPrefix(files);
     filesPop.innerHTML =
-      `<div class="actions"><button class="btn" data-all="1">Todos</button><button class="btn" data-all="0">Ninguno</button></div>` +
+      `<div class="actions"><button class="btn" data-all="1">${t('All')}</button><button class="btn" data-all="0">${t('None')}</button></div>` +
       files
         .map((f) => {
           const n = graph.nodes.filter((x) => x.file === f).length;
@@ -1602,7 +1615,7 @@
   function afterFileFilter() {
     const files = graph.files.filter((f) => graph.nodes.some((n) => n.file === f));
     const hiddenCount = files.filter((f) => ui.hiddenFiles.has(f)).length;
-    filesLabel.textContent = hiddenCount ? `Archivos ${files.length - hiddenCount}/${files.length}` : `Archivos (${files.length})`;
+    filesLabel.textContent = hiddenCount ? t('Files {0}/{1}', files.length - hiddenCount, files.length) : t('Files ({0})', files.length);
     filesBtn.classList.toggle('toggle', hiddenCount > 0);
     setPressed(filesBtn, hiddenCount > 0);
     layout();
@@ -1774,22 +1787,22 @@
       const calls = graph.edges.filter((e) => e.kind === 'call');
       const exact = calls.filter((e) => e.exact).length;
       const mode = !heur ? 'exact' : exact === 0 ? 'approx' : exact === calls.length ? 'exact' : 'mixed';
-      badge.textContent = mode === 'exact' ? 'exacto' : mode === 'mixed' ? 'mixto' : 'aproximado';
+      badge.textContent = mode === 'exact' ? t('exact') : mode === 'mixed' ? t('mixed') : t('approximate');
       badge.className = 'mode-badge' + (mode === 'exact' ? ' exact' : '') + (graph.nodes.length ? '' : ' hidden');
       badge.title =
         mode === 'exact'
-          ? 'Llamadas resueltas por el compilador o por la extensión del lenguaje'
+          ? t('Calls resolved by the compiler or by the language extension')
           : mode === 'mixed'
-            ? `${exact} de ${calls.length} llamadas resueltas por la extensión del lenguaje; el resto, por el analizador heurístico`
-            : 'Llamadas deducidas por el analizador heurístico (instala la extensión del lenguaje para resolverlas con exactitud)';
+            ? t('{0} of {1} calls resolved by the language extension; the rest, by the heuristic analyzer', exact, calls.length)
+            : t('Calls inferred by the heuristic analyzer (install the language extension to resolve them exactly)');
     }
     document.body.dataset.mode = meta.mode;
     $('#toggleBtn').classList.toggle('hidden', meta.mode !== 'file');
     $('#folderBtn').classList.toggle('hidden', meta.mode !== 'file');
     $('#depsBtn').classList.toggle('hidden', !(meta.mode === 'file' && meta.canImportDeps));
     $('#depsBtn').setAttribute('aria-pressed', String(!!meta.withDeps));
-    $('#depsLabel').textContent = meta.withDeps ? 'Quitar dependencias' + (meta.depsCount ? ' (' + meta.depsCount + ')' : '') : 'Importar dependencias';
-    $('#depsBtn').title = meta.withDeps ? 'Volver a mostrar solo este archivo' : 'Traer lo que este archivo usa de los archivos que importa';
+    $('#depsLabel').textContent = meta.withDeps ? t('Remove dependencies') + (meta.depsCount ? ' (' + meta.depsCount + ')' : '') : t('Import dependencies');
+    $('#depsBtn').title = meta.withDeps ? t('Show only this file again') : t('Bring in what this file uses from the files it imports');
     $('#pasteBtn').classList.toggle('hidden', meta.mode !== 'paste');
     setPressed(crossBtn, showCross());
     setPressed(chainBtn, ui.chain);
@@ -1797,7 +1810,7 @@
     for (const f of [...ui.hiddenFiles]) if (!graph.files.includes(f)) ui.hiddenFiles.delete(f);
     if (graph.warnings && graph.warnings.length) {
       warnEl.classList.remove('hidden');
-      warnEl.title = `${graph.warnings.length} advertencia(s):\n` + graph.warnings.join('\n');
+      warnEl.title = t('{0} warning(s):', graph.warnings.length) + '\n' + graph.warnings.join('\n');
     } else warnEl.classList.add('hidden');
 
     charW = measureChar();
@@ -1821,11 +1834,41 @@
     }
   }
 
+  /** Textos que genera el analizador (en inglés): se traducen al recibir el grafo. */
+  const ANALYZER_TEXTS = [
+    'Error analyzing {0}: {1}',
+    'Unsupported language: {0}',
+    'Error linking SQL with the code: {0}',
+    'Error linking gRPC services: {0}',
+    'Error linking GraphQL resolvers: {0}',
+    'Error analyzing Angular templates: {0}',
+    'Error analyzing server templates: {0}',
+    'Error analyzing templates: {0}',
+    'Could not create the TypeScript program: {0}',
+    'Could not read {0}',
+  ].map((tpl) => ({ tpl, re: new RegExp('^' + tpl.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '([\\s\\S]*?)') + '$') }));
+  function localizeAnalyzerText(s) {
+    for (const { tpl, re } of ANALYZER_TEXTS) {
+      const m = re.exec(s);
+      if (m) return t(tpl, ...m.slice(1));
+    }
+    return s;
+  }
+  function localizeGraph(g) {
+    if (!g) return g;
+    for (const n of g.nodes || []) {
+      if (n.signature === 'top-level code') n.signature = t('top-level code');
+      if (typeof n.label === 'string' && n.label.endsWith(' (generic)')) n.label = n.label.slice(0, -10) + ' ' + t('(generic)');
+    }
+    if (g.warnings) g.warnings = g.warnings.map(localizeAnalyzerText);
+    return g;
+  }
+
   window.addEventListener('message', (ev) => {
     const msg = ev.data;
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'graph') {
-      setGraph(msg.graph, msg.meta);
+      setGraph(localizeGraph(msg.graph), msg.meta);
       if (typeof msg.focusLine === 'number') focusLine(msg.focusLine);
     } else if (msg.type === 'focusLine') focusLine(msg.line);
     else if (msg.type === 'openPaste') openPaste();

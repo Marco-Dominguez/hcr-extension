@@ -1,0 +1,18 @@
+{
+  "description": "Visualize your code as a horizontal story: blocks ordered left to right by execution flow, with call arrows and relationships between data structures. TypeScript, JavaScript, C#, Python, Java, Go, PHP, Dart, Bash, PowerShell, GraphQL, Protobuf, Kotlin, Ruby, Rust, Elixir, Swift, SQL, Scala, C / C++, Lua, Objective-C, Groovy, R, VB.NET, F#, Haskell, Erlang, Perl, Zig, Julia, Solidity, Vue, Svelte, Astro, HTML, Razor, Blazor, Jinja and Twig.",
+  "customEditor.displayName": "Horizontal story (HCR)",
+  "command.toggleView": "Toggle normal view / horizontal story",
+  "command.visualizeFolder": "Visualize folder as a horizontal story",
+  "command.visualizeWithDependencies": "Visualize as a horizontal story with dependencies",
+  "command.visualizeFiles": "Visualize selected files as a horizontal story",
+  "command.visualizeWorkspace": "Visualize the whole workspace as a horizontal story",
+  "command.pasteCode": "Paste code and visualize it as a horizontal story",
+  "config.maxFiles": "Maximum number of files to analyze when visualizing a folder or the workspace.",
+  "config.exclude": "Glob pattern of files/folders to exclude when analyzing folders.",
+  "config.codeLinesPerBlock": "Visible code lines per block before the card needs to scroll.",
+  "config.maxBlockWidth": "Maximum width (px) of a block. Each block is as wide as its longest line; lines wider than this are shown wrapped (like the editor's word wrap), with no horizontal scroll.",
+  "config.exactResolution": "Resolve calls with the installed language extension (call hierarchy for Java, Go, PHP, Dart, C#, Python…). If there is no extension or it does not answer, the heuristic analyzer is used.",
+  "config.showFunctionTypeUsage": "Show 'uses type' arrows from functions/methods to interfaces and classes by default.",
+  "config.askImportDependencies": "When opening the view of a C, C++ or protobuf file that includes other project files, ask whether to import its dependencies.",
+  "config.title": "HCR – Horizontal Code Reader"
+}

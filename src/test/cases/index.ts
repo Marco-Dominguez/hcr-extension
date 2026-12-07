@@ -70,5 +70,6 @@ import * as html from './html';
 import * as srvTpl from './plantillas-servidor';
 import * as tplDeps from './dependencias-plantillas';
 import * as newLangs from './lenguajes-nuevos';
+import * as i18n from './traducciones';
 
-export const CASES: Array<{ title: string; run: () => void | Promise<void> }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg, sqlOver, sqlCode, cppPre, cppTpl, cppOver, cppAuto, cppNs, cppCb, cppRaw, scBraces, scBare, scImpl, scPat, scTraits, deps, angular, html, srvTpl, tplDeps, newLangs];
+export const CASES: Array<{ title: string; run: () => void | Promise<void> }> = [c0, c1, c2, c3, c4, c5, javaRefs, javaPkgs, goPkgs, goGen, phpTpl, flutter, dartGet, laravel, flutterApp, bashInd, bashSrc, bashAlias, bashCmds, psArgs, psInd, psMods, psTypes, gqlTs, gqlDir, gqlUnion, gqlRes, protoPkg, protoExt, protoGrpc, ktLambdas, ktExt, swClos, swProto, swProps, rsMacros, rsGen, rsInf, rsMods, rbDyn, rbBare, rbMix, rbTypes, exProto, exUse, exImp, exCap, sqlDyn, sqlCte, sqlSch, sqlPkg, sqlOver, sqlCode, cppPre, cppTpl, cppOver, cppAuto, cppNs, cppCb, cppRaw, scBraces, scBare, scImpl, scPat, scTraits, deps, angular, html, srvTpl, tplDeps, newLangs, i18n];

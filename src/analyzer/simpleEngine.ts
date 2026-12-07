@@ -110,7 +110,7 @@ export function analyzeSimple(files: SourceFile[], d: SDialect): CodeGraph {
     try {
       decl = d.declare(ft);
     } catch (e) {
-      g.warnings.push(`Error analizando ${f.path}: ${e instanceof Error ? e.message : String(e)}`);
+      g.warnings.push(`Error analyzing ${f.path}: ${e instanceof Error ? e.message : String(e)}`);
       continue;
     }
     const types = [...decl.types].sort((a, b) => a.start - b.start);

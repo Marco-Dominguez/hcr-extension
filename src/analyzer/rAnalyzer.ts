@@ -50,7 +50,7 @@ function declare(ft: FileText): { types: SType[]; funcs: SFunc[] } {
     funcs.push({
       name,
       owner: cls ?? null,
-      label: cls ? `${cls}.${name}` : `${name} (genérica)`,
+      label: cls ? `${cls}.${name}` : `${name} (generic)`,
       start: c.index ?? 0,
       end: close + 1,
       bodyStart: pClose + 1,

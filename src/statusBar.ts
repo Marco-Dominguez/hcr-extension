@@ -8,7 +8,7 @@ import { CodeGraph } from './analyzer';
 interface Info {
   title: string;
   mode: 'file' | 'project' | 'paste';
-  analysis: 'exacto' | 'mixto' | 'aproximado';
+  analysis: 'exact' | 'mixed' | 'approx';
   exactCalls: number;
   calls: number;
   blocks: number;
@@ -29,7 +29,7 @@ export function analysisMode(graph: CodeGraph): Pick<Info, 'analysis' | 'exactCa
   const heur = graph.nodes.some((n) => n.language !== 'typescript' && n.language !== 'javascript');
   const calls = graph.edges.filter((e) => e.kind === 'call');
   const exactCalls = calls.filter((e) => e.exact).length;
-  const analysis = !heur ? 'exacto' : exactCalls === 0 ? 'aproximado' : exactCalls === calls.length ? 'exacto' : 'mixto';
+  const analysis = !heur ? 'exact' : exactCalls === 0 ? 'approx' : exactCalls === calls.length ? 'exact' : 'mixed';
   return { analysis, exactCalls, calls: calls.length };
 }
 
@@ -52,22 +52,24 @@ function render() {
     item.hide();
     return;
   }
-  const icon = info.analysis === 'exacto' ? '$(pass)' : info.analysis === 'mixto' ? '$(circle-large-outline)' : '$(question)';
-  item.text = `$(type-hierarchy-sub) ${info.title} · ${icon} ${info.analysis}`;
+  const icon = info.analysis === 'exact' ? '$(pass)' : info.analysis === 'mixed' ? '$(circle-large-outline)' : '$(question)';
+  const label = info.analysis === 'exact' ? vscode.l10n.t('exact') : info.analysis === 'mixed' ? vscode.l10n.t('mixed') : vscode.l10n.t('approximate');
+  item.text = `$(type-hierarchy-sub) ${info.title} · ${icon} ${label}`;
   const md = new vscode.MarkdownString(undefined, true);
-  md.appendMarkdown(`**HRC** · ${info.mode === 'file' ? 'archivo' : info.mode === 'paste' ? 'código pegado' : 'carpeta / selección'}: ${info.title}\n\n`);
-  md.appendMarkdown(`${info.blocks} bloques · ${info.calls} llamadas`);
-  if (info.calls) md.appendMarkdown(` (${info.exactCalls} exactas)`);
+  const what = info.mode === 'file' ? vscode.l10n.t('file') : info.mode === 'paste' ? vscode.l10n.t('pasted code') : vscode.l10n.t('folder / selection');
+  md.appendMarkdown(`**HRC** · ${what}: ${info.title}\n\n`);
+  md.appendMarkdown(vscode.l10n.t('{0} blocks · {1} calls', info.blocks, info.calls));
+  if (info.calls) md.appendMarkdown(' ' + vscode.l10n.t('({0} exact)', info.exactCalls));
   md.appendMarkdown(
-    `\n\nModo **${info.analysis}**: ${
-      info.analysis === 'exacto'
-        ? 'llamadas resueltas por el compilador o la extensión del lenguaje.'
-        : info.analysis === 'mixto'
-          ? 'parte de las llamadas las resolvió la extensión del lenguaje; el resto, el analizador heurístico.'
-          : 'llamadas deducidas por el analizador heurístico.'
-    }`,
+    '\n\n' +
+      vscode.l10n.t('**{0}** mode: ', label) +
+      (info.analysis === 'exact'
+        ? vscode.l10n.t('calls resolved by the compiler or the language extension.')
+        : info.analysis === 'mixed'
+          ? vscode.l10n.t('some calls were resolved by the language extension; the rest, by the heuristic analyzer.')
+          : vscode.l10n.t('calls inferred by the heuristic analyzer.')),
   );
   item.tooltip = md;
-  item.command = info.mode === 'file' ? { command: 'hrc.toggleView', title: 'Volver a la vista de texto' } : undefined;
+  item.command = info.mode === 'file' ? { command: 'hrc.toggleView', title: vscode.l10n.t('Back to the text view') } : undefined;
   item.show();
 }

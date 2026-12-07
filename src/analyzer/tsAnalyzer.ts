@@ -60,7 +60,7 @@ export function analyzeTypeScript(files: SourceFile[]): CodeGraph {
   try {
     program = ts.createProgram({ rootNames, options, host });
   } catch (e) {
-    warnings.push('No se pudo crear el programa TypeScript: ' + String(e));
+    warnings.push('Could not create the TypeScript program: ' + String(e));
     return { nodes, edges: [], files: files.map((f) => f.path), warnings };
   }
   const checker = program.getTypeChecker();
@@ -88,7 +88,7 @@ export function analyzeTypeScript(files: SourceFile[]): CodeGraph {
   for (const f of files) {
     const sf = program.getSourceFile(norm(virtualPath(f)));
     if (!sf) {
-      warnings.push(`No se pudo leer ${f.path}`);
+      warnings.push(`Could not read ${f.path}`);
       continue;
     }
     const language: Language = f.language ?? (/\.(m|c)?jsx?$/i.test(f.path) ? 'javascript' : 'typescript');
@@ -231,7 +231,7 @@ export function analyzeTypeScript(files: SourceFile[]): CodeGraph {
         line: lineOf(sf, first.getStart(sf)),
         endLine: lineOf(sf, last.getEnd()),
         code,
-        signature: 'código de nivel superior',
+        signature: 'top-level code',
       };
       // Se añade de forma provisional; se elimina si no llama a nada.
       nodes.push(pseudo);

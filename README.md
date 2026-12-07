@@ -117,6 +117,15 @@ La vista se divide en dos carriles: **Flujo de ejecución** (funciones, métodos
   usando tipos de campos, propiedades, parámetros, locales e interfaces implementadas. Pueden fallar en código muy dinámico
   o con sobrecargas ambiguas.
 
+## Idiomas
+
+La extensión está en **inglés** y **español** y sigue el idioma de VS Code (*Configure Display Language*): comandos, ajustes, mensajes, barra de estado y toda la vista. Los textos fuente están en inglés; las traducciones al español viven en:
+
+- `package.nls.json` / `package.nls.es.json`: títulos de comandos, descripciones de ajustes y descripción de la extensión (`%clave%` en package.json).
+- `l10n/bundle.l10n.es.json`: mensajes de la extensión (`vscode.l10n.t`) y textos de la vista (`t()` en `media/main.js` y `src/webviewHtml.ts`; el host le pasa el bundle a la vista).
+
+`npm test` comprueba que cada texto tenga su traducción con los mismos marcadores `{0}`. Para otro idioma basta con añadir `package.nls.<idioma>.json` y `l10n/bundle.l10n.<idioma>.json`.
+
 ## Configuración
 
 | Ajuste | Por defecto | Descripción |
@@ -134,7 +143,7 @@ npm install
 npm run build      # compila a dist/
 npm test           # prueba los analizadores con samples/ (y que package.json esté sincronizado)
 npm run sync:languages  # actualiza package.json después de editar src/languages.json
-npm run preview    # genera preview.html para ver la vista en un navegador
+npm run preview    # genera preview.html para ver la vista en un navegador (-- <carpeta> --es: en español)
 npm run package    # genera el .vsix
 ```
 

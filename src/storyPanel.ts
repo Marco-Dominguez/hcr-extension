@@ -16,7 +16,7 @@ export class StoryPanel {
   private seq = 0;
 
   static open(ctx: vscode.ExtensionContext, source: Source) {
-    const title = source.kind === 'paste' ? 'Historia: código pegado' : `Historia: ${source.title}`;
+    const title = source.kind === 'paste' ? vscode.l10n.t('Story: pasted code') : vscode.l10n.t('Story: {0}', source.title);
     const panel = vscode.window.createWebviewPanel('hrc.storyPanel', title, vscode.ViewColumn.Active, {
       enableScripts: true,
       retainContextWhenHidden: true,
@@ -83,7 +83,7 @@ export class StoryPanel {
     const decoder = new TextDecoder('utf-8');
     const files: SourceFile[] = [];
     await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Window, title: 'HRC: analizando código…' },
+      { location: vscode.ProgressLocation.Window, title: vscode.l10n.t('HRC: analyzing code…') },
       async () => {
         for (const uri of (this.source as { uris: vscode.Uri[] }).uris) {
           try {
@@ -109,7 +109,7 @@ export class StoryPanel {
   private post() {
     if (!this.files.length && this.source.kind === 'paste') return;
     const graph = analyze(this.files);
-    const title = this.source.kind === 'paste' ? 'Código pegado' : this.source.title;
+    const title = this.source.kind === 'paste' ? vscode.l10n.t('Pasted code') : this.source.title;
     const mine = ++this.seq;
     void postGraphRefined(this.panel.webview, graph, { title, mode: this.source.kind === 'paste' ? 'paste' : 'project' }, () => mine === this.seq);
   }
@@ -174,5 +174,5 @@ async function followProtoImports(files: SourceFile[], decoder: { decode(b: Uint
 }
 
 function postGraphEmpty(webview: vscode.Webview) {
-  postGraph(webview, { nodes: [], edges: [], files: [], warnings: [] }, { title: 'Código pegado', mode: 'paste' });
+  postGraph(webview, { nodes: [], edges: [], files: [], warnings: [] }, { title: vscode.l10n.t('Pasted code'), mode: 'paste' });
 }

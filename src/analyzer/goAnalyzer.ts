@@ -128,7 +128,7 @@ export function analyzeGo(files: SourceFile[]): CodeGraph {
       fileData.set(f.path, fd);
       parseFile(fd);
     } catch (e) {
-      warnings.push(`Error analizando ${f.path}: ${String(e)}`);
+      warnings.push(`Error analyzing ${f.path}: ${String(e)}`);
     }
   }
 

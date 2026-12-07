@@ -1,9 +1,9 @@
 {
   "name": "horizontal-code-reader",
   "displayName": "HCR – Horizontal Code Reader",
-  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, JavaScript, C#, Python, Java, Go, PHP, Dart, Bash, PowerShell, GraphQL, Protobuf, Kotlin, Ruby, Rust, Elixir, Swift, SQL, Scala, C / C++, Lua, Objective-C, Groovy, R, VB.NET, F#, Haskell, Erlang, Perl, Zig, Julia, Solidity, Vue, Svelte, Astro, HTML, Razor, Blazor, Jinja y Twig.",
+  "description": "%description%",
   "version": "0.1.0",
-  "publisher": "md",
+  "publisher": "Marco Dominguez",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
@@ -51,7 +51,7 @@
     "customEditors": [
       {
         "viewType": "hrc.storyView",
-        "displayName": "Historia horizontal (HRC)",
+        "displayName": "%customEditor.displayName%",
         "priority": "option",
         "selector": [
           {
@@ -285,35 +285,35 @@
     "commands": [
       {
         "command": "hrc.toggleView",
-        "title": "Alternar vista normal / historia horizontal",
+        "title": "%command.toggleView%",
         "category": "HRC",
         "icon": "$(type-hierarchy-sub)"
       },
       {
         "command": "hrc.visualizeFolder",
-        "title": "Visualizar carpeta como historia horizontal",
+        "title": "%command.visualizeFolder%",
         "category": "HRC",
         "icon": "$(type-hierarchy-sub)"
       },
       {
         "command": "hrc.visualizeWithDependencies",
-        "title": "Visualizar como historia horizontal con dependencias",
+        "title": "%command.visualizeWithDependencies%",
         "category": "HRC",
         "icon": "$(type-hierarchy-sub)"
       },
       {
         "command": "hrc.visualizeFiles",
-        "title": "Visualizar archivos seleccionados como historia horizontal",
+        "title": "%command.visualizeFiles%",
         "category": "HRC"
       },
       {
         "command": "hrc.visualizeWorkspace",
-        "title": "Visualizar todo el workspace como historia horizontal",
+        "title": "%command.visualizeWorkspace%",
         "category": "HRC"
       },
       {
         "command": "hrc.pasteCode",
-        "title": "Pegar código y visualizar como historia horizontal",
+        "title": "%command.pasteCode%",
         "category": "HRC"
       }
     ],
@@ -369,44 +369,44 @@
       }
     ],
     "configuration": {
-      "title": "HRC – Horizontal Code Story",
+      "title": "%config.title%",
       "properties": {
         "hrc.maxFiles": {
           "type": "number",
           "default": 400,
-          "description": "Número máximo de archivos a analizar al visualizar una carpeta o el workspace."
+          "description": "%config.maxFiles%"
         },
         "hrc.exclude": {
           "type": "string",
           "default": "**/{node_modules,bin,obj,dist,out,build,.git,.vs,.venv,venv,__pycache__,coverage}/**",
-          "description": "Patrón glob de archivos/carpetas a excluir al analizar carpetas."
+          "description": "%config.exclude%"
         },
         "hrc.codeLinesPerBlock": {
           "type": "number",
           "default": 18,
-          "description": "Líneas de código visibles por bloque antes de requerir scroll dentro de la tarjeta."
+          "description": "%config.codeLinesPerBlock%"
         },
         "hrc.maxBlockWidth": {
           "type": "number",
           "default": 640,
           "minimum": 320,
           "maximum": 1600,
-          "description": "Ancho máximo (px) de un bloque. Cada bloque mide lo que su línea más larga; las líneas que pasan de este ancho se muestran partidas (como el ajuste de línea del editor), sin scroll horizontal."
+          "description": "%config.maxBlockWidth%"
         },
         "hrc.exactResolution": {
           "type": "boolean",
           "default": true,
-          "description": "Resolver las llamadas con la extensión del lenguaje instalada (jerarquía de llamadas de Java, Go, PHP, Dart, C#, Python…). Si no hay extensión o no responde, se usa el analizador heurístico."
+          "description": "%config.exactResolution%"
         },
         "hrc.showFunctionTypeUsage": {
           "type": "boolean",
           "default": false,
-          "description": "Mostrar por defecto las flechas de 'usa tipo' desde funciones/métodos hacia interfaces y clases."
+          "description": "%config.showFunctionTypeUsage%"
         },
         "hrc.askImportDependencies": {
           "type": "boolean",
           "default": true,
-          "description": "Al abrir la vista de un archivo C, C++ o protobuf que incluye otros archivos del proyecto, preguntar si importar sus dependencias."
+          "description": "%config.askImportDependencies%"
         }
       }
     }
@@ -427,5 +427,6 @@
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.24.0",
     "typescript": "^5.6.3"
-  }
+  },
+  "l10n": "./l10n"
 }

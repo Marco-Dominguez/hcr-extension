@@ -68,7 +68,7 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
         if (disposed || mine !== seq) return;
         if (!deps.length && announce) {
           withDeps = false;
-          void vscode.window.showInformationMessage(`HRC: ${fileName} no importa archivos del proyecto que se puedan encontrar.`);
+          void vscode.window.showInformationMessage(vscode.l10n.t('HRC: {0} does not import any project files that can be found.', fileName));
         }
         files = [main, ...deps];
       }
@@ -92,18 +92,20 @@ export class StoryEditorProvider implements vscode.CustomTextEditorProvider {
       const deps = await collectDependencies(mainSource(), { read: readSource, root: root() });
       if (!deps.length || disposed) return false;
       const names = deps.map((d) => path.basename(d.path));
-      const shown = names.length > 6 ? `${names.slice(0, 6).join(', ')} y ${names.length - 6} más` : names.join(', ');
-      const importar: vscode.MessageItem = { title: 'Importar' };
-      const nunca: vscode.MessageItem = { title: 'No volver a preguntar' };
+      const shown = names.length > 6 ? vscode.l10n.t('{0} and {1} more', names.slice(0, 6).join(', '), names.length - 6) : names.join(', ');
+      const importar: vscode.MessageItem = { title: vscode.l10n.t('Import') };
+      const nunca: vscode.MessageItem = { title: vscode.l10n.t("Don't ask again") };
       const r = await vscode.window.showInformationMessage<vscode.MessageItem>(
-        `¿Importar las dependencias de ${fileName}?`,
+        vscode.l10n.t('Import the dependencies of {0}?', fileName),
         {
           modal: true,
-          detail: `Incluye ${deps.length} archivo${deps.length === 1 ? '' : 's'} del proyecto (${shown}). Se mostrará también lo que el archivo usa de ellos. Se puede cambiar después con el botón «Importar dependencias».`,
+          detail: deps.length === 1
+            ? vscode.l10n.t('It includes 1 project file ({0}). What the file uses from it will also be shown. You can change this later with the «Import dependencies» button.', shown)
+            : vscode.l10n.t('It includes {0} project files ({1}). What the file uses from them will also be shown. You can change this later with the «Import dependencies» button.', deps.length, shown),
         },
         importar,
         nunca,
-        { title: 'No importar', isCloseAffordance: true },
+        { title: vscode.l10n.t("Don't import"), isCloseAffordance: true },
       );
       if (r === nunca) await vscode.workspace.getConfiguration('hrc').update('askImportDependencies', false, vscode.ConfigurationTarget.Global);
       return r === importar;

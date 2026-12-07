@@ -153,7 +153,7 @@ export function analyze(files: SourceFile[]): CodeGraph {
     // un .h de Objective-C (@interface, @protocol) va con el .m
     if (lang === 'cpp' && /\.h$/i.test(f.path) && isObjcHeader(f.text)) lang = 'objc';
     if (!lang) {
-      warnings.push(`Lenguaje no soportado: ${f.path}`);
+      warnings.push(`Unsupported language: ${f.path}`);
       continue;
     }
     // TS y JS comparten analizador (y pueden importarse entre sí)
@@ -171,7 +171,7 @@ export function analyze(files: SourceFile[]): CodeGraph {
     try {
       g = ANALYZERS[lang](list);
     } catch (e) {
-      warnings.push(`Error analizando ${lang}: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`Error analyzing ${lang}: ${e instanceof Error ? e.message : String(e)}`);
       continue;
     }
     // un mismo archivo puede aportar bloques a dos analizadores (TS + gql`…`): ids sin choques
@@ -199,42 +199,42 @@ export function analyze(files: SourceFile[]): CodeGraph {
     try {
       addSqlLinks(result);
     } catch (e) {
-      warnings.push(`Error enlazando SQL con el código: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`Error linking SQL with the code: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (groups.has('protobuf') && groups.size > 1) {
     try {
       addGrpcImplementations(result);
     } catch (e) {
-      warnings.push(`Error enlazando servicios gRPC: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`Error linking gRPC services: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (groups.has('graphql') && groups.has('typescript')) {
     try {
       addGraphqlResolvers(result, groups.get('typescript')!);
     } catch (e) {
-      warnings.push(`Error enlazando resolvers de GraphQL: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`Error linking GraphQL resolvers: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (groups.has('typescript')) {
     try {
       addAngularTemplates(result, groups.get('typescript')!, htmlFiles);
     } catch (e) {
-      warnings.push(`Error analizando plantillas de Angular: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`Error analyzing Angular templates: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (serverTemplates.length) {
     try {
       addServerTemplates(result, serverTemplates, files);
     } catch (e) {
-      warnings.push(`Error analizando plantillas de servidor: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`Error analyzing server templates: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (components.length) {
     try {
       addTemplateNodes(result, components);
     } catch (e) {
-      warnings.push(`Error analizando templates: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`Error analyzing templates: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   return result;

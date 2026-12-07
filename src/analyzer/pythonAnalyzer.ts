@@ -75,7 +75,7 @@ export function analyzePython(files: SourceFile[]): CodeGraph {
     try {
       parseFile(f);
     } catch (e) {
-      warnings.push(`Error analizando ${f.path}: ${String(e)}`);
+      warnings.push(`Error analyzing ${f.path}: ${String(e)}`);
     }
   }
   idx.finalize();
@@ -279,7 +279,7 @@ export function analyzePython(files: SourceFile[]): CodeGraph {
         line: topLevelLines[0],
         endLine: topLevelLines[topLevelLines.length - 1],
         code: dedentLines(topLevelLines.map((j) => lines[j])),
-        signature: 'código de nivel superior',
+        signature: 'top-level code',
       };
       nodes.push(node);
       idx.nodes.set(id, node);

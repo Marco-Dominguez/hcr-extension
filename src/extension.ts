@@ -8,7 +8,7 @@ import { DEPS_EXTENSIONS } from './dependencies';
 
 function supportedNames(): string {
   const names = [...new Set([...LANGUAGE_IDS.map((l) => LANGUAGES[l].name), ...Object.values(COMPONENT_EXTENSIONS)])];
-  return names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
+  return vscode.l10n.t('{0} and {1}', names.slice(0, -1).join(', '), names[names.length - 1]);
 }
 
 export function activate(ctx: vscode.ExtensionContext) {
@@ -63,11 +63,11 @@ async function toggleView(arg?: vscode.Uri) {
   if (!uri && input instanceof vscode.TabInputText) uri = input.uri;
   if (!uri) uri = vscode.window.activeTextEditor?.document.uri;
   if (!uri) {
-    void vscode.window.showInformationMessage('HRC: abre un archivo de código compatible para alternar la vista.');
+    void vscode.window.showInformationMessage(vscode.l10n.t('HRC: open a supported code file to toggle the view.'));
     return;
   }
   if (!SUPPORTED_EXT.test(uri.path)) {
-    void vscode.window.showWarningMessage(`HRC: lenguaje no soportado. Soporta ${supportedNames()}.`);
+    void vscode.window.showWarningMessage(vscode.l10n.t('HRC: unsupported language. Supported: {0}.', supportedNames()));
     return;
   }
   const editor = vscode.window.activeTextEditor;
@@ -126,7 +126,7 @@ async function findSourceFiles(base: vscode.Uri | vscode.WorkspaceFolder): Promi
   const files = found.filter((u) => !/\.d\.ts$|\.min\.js$|\.g\.cs$|\.designer\.cs$/i.test(u.path)).sort((a, b) => a.path.localeCompare(b.path));
   if (files.length > cfg.maxFiles) {
     void vscode.window.showWarningMessage(
-      `HRC: se encontraron más de ${cfg.maxFiles} archivos; solo se analizarán los primeros ${cfg.maxFiles} (ajusta "hrc.maxFiles").`,
+      vscode.l10n.t('HRC: more than {0} files were found; only the first {0} will be analyzed (adjust "hrc.maxFiles").', cfg.maxFiles),
     );
     return files.slice(0, cfg.maxFiles);
   }
@@ -135,16 +135,16 @@ async function findSourceFiles(base: vscode.Uri | vscode.WorkspaceFolder): Promi
 
 async function visualizeFolder(ctx: vscode.ExtensionContext, uri?: vscode.Uri) {
   if (!uri) {
-    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Visualizar carpeta' });
+    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: vscode.l10n.t('Visualize folder') });
     uri = picked?.[0];
   }
   if (!uri) return;
   const files = await findSourceFiles(uri);
   if (!files.length) {
-    void vscode.window.showInformationMessage('HRC: no se encontraron archivos de código compatibles en esa carpeta.');
+    void vscode.window.showInformationMessage(vscode.l10n.t('HRC: no supported code files were found in that folder.'));
     return;
   }
-  StoryPanel.open(ctx, { kind: 'uris', uris: files, title: uri.path.split('/').filter(Boolean).pop() ?? 'carpeta' });
+  StoryPanel.open(ctx, { kind: 'uris', uris: files, title: uri.path.split('/').filter(Boolean).pop() ?? vscode.l10n.t('folder') });
 }
 
 async function visualizeFiles(ctx: vscode.ExtensionContext, uri?: vscode.Uri, uris?: vscode.Uri[]) {
@@ -152,32 +152,32 @@ async function visualizeFiles(ctx: vscode.ExtensionContext, uri?: vscode.Uri, ur
   if (!list.length) {
     const picked = await vscode.window.showOpenDialog({
       canSelectMany: true,
-      openLabel: 'Visualizar',
-      filters: { Código: ALL_EXTENSIONS },
+      openLabel: vscode.l10n.t('Visualize'),
+      filters: { [vscode.l10n.t('Code')]: ALL_EXTENSIONS },
     });
     list = picked ?? [];
   }
   list = list.filter((u) => SUPPORTED_EXT.test(u.path));
   if (!list.length) return;
-  const title = list.length === 1 ? list[0].path.split('/').pop()! : `${list.length} archivos`;
+  const title = list.length === 1 ? list[0].path.split('/').pop()! : vscode.l10n.t('{0} files', list.length);
   StoryPanel.open(ctx, { kind: 'uris', uris: list, title });
 }
 
 async function visualizeWorkspace(ctx: vscode.ExtensionContext) {
   const folders = vscode.workspace.workspaceFolders;
   if (!folders?.length) {
-    void vscode.window.showInformationMessage('HRC: abre una carpeta o workspace primero.');
+    void vscode.window.showInformationMessage(vscode.l10n.t('HRC: open a folder or workspace first.'));
     return;
   }
   let folder = folders[0];
   if (folders.length > 1) {
-    const pick = await vscode.window.showWorkspaceFolderPick({ placeHolder: 'Carpeta a visualizar' });
+    const pick = await vscode.window.showWorkspaceFolderPick({ placeHolder: vscode.l10n.t('Folder to visualize') });
     if (!pick) return;
     folder = pick;
   }
   const files = await findSourceFiles(folder);
   if (!files.length) {
-    void vscode.window.showInformationMessage('HRC: no se encontraron archivos soportados.');
+    void vscode.window.showInformationMessage(vscode.l10n.t('HRC: no supported files were found.'));
     return;
   }
   StoryPanel.open(ctx, { kind: 'uris', uris: files, title: folder.name });

@@ -196,7 +196,7 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
       fileCtx.set(f.path, fc);
       parseScope(fc, 0, fc.masked.length, undefined);
     } catch (e) {
-      warnings.push(`Error analizando ${f.path}: ${String(e)}`);
+      warnings.push(`Error analyzing ${f.path}: ${String(e)}`);
     }
   }
   if (D.moduleNode) for (const [file, l] of loose) addModuleNode(file, l.fc, l.ranges);
@@ -606,7 +606,7 @@ export function analyzeBraces(files: SourceFile[], D: BraceDialect): CodeGraph {
       line: sorted[0],
       endLine: sorted[sorted.length - 1],
       code: dedentLines(sorted.map((l) => srcLines[l])),
-      signature: 'código de nivel superior',
+      signature: 'top-level code',
     };
     nodes.push(node);
     idx.nodes.set(id, node);

@@ -1,6 +1,7 @@
 /*
  * Actualiza package.json a partir de src/languages.json: selectores del editor
- * personalizado, condiciones `when` de menús y atajos, palabras clave y descripción.
+ * personalizado, condiciones `when` de menús y atajos, palabras clave y descripción
+ * (en package.nls.json y package.nls.es.json).
  *   node scripts/sync-languages.mjs          -> escribe package.json
  *   node scripts/sync-languages.mjs --check  -> falla si package.json no está al día
  */
@@ -24,20 +25,38 @@ const setWhen = (item) => {
 };
 for (const list of Object.values(pkg.contributes.menus)) list.forEach(setWhen);
 pkg.contributes.keybindings.forEach(setWhen);
-pkg.description =
-  'Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. ' +
-  names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1] + '.';
+// la descripción vive en package.nls.json (inglés) y package.nls.es.json (español)
+pkg.description = '%description%';
+const nlsFiles = [
+  [
+    'package.nls.json',
+    'Visualize your code as a horizontal story: blocks ordered left to right by execution flow, with call arrows and relationships between data structures. ' +
+      names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + '.',
+  ],
+  [
+    'package.nls.es.json',
+    'Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. ' +
+      names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1] + '.',
+  ],
+].map(([file, description]) => {
+  const p = path.join(root, file);
+  const prev = fs.readFileSync(p, 'utf8');
+  const next = JSON.stringify({ description, ...JSON.parse(prev), description }, null, 2) + '\n';
+  return { file, p, prev, next };
+});
 const baseKeywords = ['call graph', 'code flow', 'visualization'];
 pkg.keywords = [...baseKeywords, ...Object.keys(langs.languages), ...Object.keys(langs.components)].slice(0, 30);
 
 const after = JSON.stringify(pkg, null, 2) + '\n';
 if (process.argv.includes('--check')) {
-  if (after !== before) {
-    console.error('package.json no está sincronizado con src/languages.json: ejecuta "npm run sync:languages".');
+  const stale = [after !== before && 'package.json', ...nlsFiles.filter((f) => f.next !== f.prev).map((f) => f.file)].filter(Boolean);
+  if (stale.length) {
+    console.error(`${stale.join(', ')} no está sincronizado con src/languages.json: ejecuta "npm run sync:languages".`);
     process.exit(1);
   }
   console.log('package.json sincronizado con src/languages.json');
 } else {
   fs.writeFileSync(pkgPath, after);
+  for (const f of nlsFiles) fs.writeFileSync(f.p, f.next);
   console.log(`package.json actualizado (${exts.length} extensiones)`);
 }

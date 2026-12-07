@@ -30,6 +30,8 @@ export function setupWebview(webview: vscode.Webview, extensionUri: vscode.Uri) 
     nonce,
     styleTag: `<link rel="stylesheet" href="${css}" />`,
     scriptTag: `<script nonce="${nonce}" src="${js}"></script>`,
+    bundle: vscode.l10n.bundle ?? {},
+    lang: vscode.env.language,
   });
 }
 
@@ -127,7 +129,7 @@ async function refineWithProgress(graph: CodeGraph, firstTry: boolean) {
   const r = await vscode.window.withProgress(
     {
       location: large ? vscode.ProgressLocation.Notification : vscode.ProgressLocation.Window,
-      title: 'HRC: resolviendo llamadas con la extensión del lenguaje',
+      title: vscode.l10n.t('HRC: resolving calls with the language extension'),
       cancellable: large,
     },
     async (progress, token) => {

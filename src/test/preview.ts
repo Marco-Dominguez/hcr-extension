@@ -8,7 +8,10 @@ import { analyze, SourceFile, SUPPORTED_FILE_RE } from '../analyzer';
 import { buildHtml } from '../webviewHtml';
 
 const root = path.resolve(__dirname, '../..');
-const which = process.argv[2] ?? 'typescript';
+// npm run preview -- <carpeta|all> [--es]  (--es: interfaz en español)
+const args = process.argv.slice(2);
+const which = args.find((a) => !a.startsWith('--')) ?? 'typescript';
+const spanish = args.includes('--es');
 
 function collect(dir: string): SourceFile[] {
   const out: SourceFile[] = [];
@@ -44,6 +47,8 @@ const html = buildHtml({
     ${css}</style>`,
   scriptTag: `<script nonce="${nonce}">${js}</script>`,
   preScript: mock,
+  bundle: spanish ? JSON.parse(fs.readFileSync(path.join(root, 'l10n/bundle.l10n.es.json'), 'utf8')) : {},
+  lang: spanish ? 'es' : 'en',
 });
 const outFile = path.join(root, 'preview.html');
 fs.writeFileSync(outFile, html);

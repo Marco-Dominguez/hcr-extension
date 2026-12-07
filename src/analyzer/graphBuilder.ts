@@ -88,7 +88,7 @@ export class GraphBuilder {
       line: ls[0],
       endLine: ls[ls.length - 1],
       code: dedentLines(ls.map((l) => ft.lines[l])),
-      signature: 'código de nivel superior',
+      signature: 'top-level code',
     };
     this.nodes.push(node);
     return node;

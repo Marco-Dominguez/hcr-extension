@@ -1,4 +1,5 @@
 import { LANGUAGES, LANGUAGE_IDS } from './analyzer';
+import { L10nBundle, bundleScriptJson, makeT } from './i18n';
 /** HTML del webview. Se comparte entre la extensión y la vista previa de pruebas. */
 export interface HtmlParts {
   cspSource: string;
@@ -9,6 +10,10 @@ export interface HtmlParts {
   scriptTag: string;
   /** script previo opcional (p. ej. mock de acquireVsCodeApi en la vista previa) */
   preScript?: string;
+  /** traducciones (vscode.l10n.bundle); sin bundle, inglés */
+  bundle?: L10nBundle;
+  /** idioma de la interfaz para <html lang> */
+  lang?: string;
 }
 
 /** Iconos de 16 px al estilo codicon (trazo, heredan currentColor). */
@@ -38,90 +43,91 @@ export const icon = (name: keyof typeof I, size = 16) =>
   `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[name]}</svg>`;
 
 export function buildHtml(p: HtmlParts): string {
+  const t = makeT(p.bundle);
   return /* html */ `<!DOCTYPE html>
-<html lang="es">
+<html lang="${p.lang ?? 'en'}">
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${p.cspSource} data:; style-src ${p.cspSource} 'unsafe-inline'; script-src 'nonce-${p.nonce}'; font-src ${p.cspSource};" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 ${p.styleTag}
-<title>Historia horizontal</title>
+<title>${t('Horizontal story')}</title>
 </head>
 <body>
-  <div id="progress" class="progress" role="progressbar" aria-label="Analizando"><div></div></div>
-  <div id="toolbar" role="toolbar" aria-label="Herramientas de la historia">
+  <div id="progress" class="progress" role="progressbar" aria-label="${t('Analyzing')}"><div></div></div>
+  <div id="toolbar" role="toolbar" aria-label="${t('Story tools')}">
     <span class="title" id="title"></span>
     <span class="mode-badge hidden" id="modeBadge"></span>
-    <button class="tb" id="toggleBtn" title="Volver a la vista de texto (Ctrl+Alt+H)">${icon('text')}<span>Texto</span></button>
-    <button class="tb" id="folderBtn" title="Visualizar toda la carpeta de este archivo">${icon('folder')}<span>Carpeta</span></button>
-    <button class="tb primary hidden" id="pasteBtn" title="Pegar código para analizar">${icon('paste')}<span>Pegar código</span></button>
+    <button class="tb" id="toggleBtn" title="${t('Back to the text view')} (Ctrl+Alt+H)">${icon('text')}<span>${t('Text')}</span></button>
+    <button class="tb" id="folderBtn" title="${t('Visualize this file\'s whole folder')}">${icon('folder')}<span>${t('Folder')}</span></button>
+    <button class="tb primary hidden" id="pasteBtn" title="${t('Paste code to analyze')}">${icon('paste')}<span>${t('Paste code')}</span></button>
     <span class="sep"></span>
-    <button class="tb" id="findBtn" title="Buscar bloque (Ctrl+F o /)">${icon('search')}<span>Buscar</span></button>
-    <button class="tb toggle hidden" id="depsBtn" aria-pressed="false" title="Traer lo que este archivo usa de los archivos que importa">${icon('deps')}<span id="depsLabel">Importar dependencias</span></button>
+    <button class="tb" id="findBtn" title="${t('Find block')} (Ctrl+F, /)">${icon('search')}<span>${t('Find')}</span></button>
+    <button class="tb toggle hidden" id="depsBtn" aria-pressed="false" title="${t('Bring in what this file uses from the files it imports')}">${icon('deps')}<span id="depsLabel">${t('Import dependencies')}</span></button>
     <div class="rel">
-      <button class="tb" id="filesBtn" title="Filtrar por archivo">${icon('filter')}<span id="filesLabel">Archivos</span>${icon('chevron', 10)}</button>
+      <button class="tb" id="filesBtn" title="${t('Filter by file')}">${icon('filter')}<span id="filesLabel">${t('Files')}</span>${icon('chevron', 10)}</button>
       <div class="popover hidden" id="filesPop"></div>
     </div>
     <span class="sep"></span>
-    <button class="tb icon" id="zoomOut" title="Alejar (−)" aria-label="Alejar">${icon('minus')}</button>
-    <button class="tb" id="zoomLabel" title="Restablecer al 100% (0)">100%</button>
-    <button class="tb icon" id="zoomIn" title="Acercar (+)" aria-label="Acercar">${icon('plus')}</button>
-    <button class="tb" id="fitBtn" title="Ajustar a la ventana (F)">${icon('fit')}<span>Ajustar</span></button>
+    <button class="tb icon" id="zoomOut" title="${t('Zoom out')} (−)" aria-label="${t('Zoom out')}">${icon('minus')}</button>
+    <button class="tb" id="zoomLabel" title="${t('Reset to 100%')} (0)">100%</button>
+    <button class="tb icon" id="zoomIn" title="${t('Zoom in')} (+)" aria-label="${t('Zoom in')}">${icon('plus')}</button>
+    <button class="tb" id="fitBtn" title="${t('Fit to window')} (F)">${icon('fit')}<span>${t('Fit')}</span></button>
     <span class="sep"></span>
-    <button class="tb" id="collapseBtn" title="Colapsar o expandir todos los bloques (C)">${icon('collapse')}<span id="collapseLabel">Colapsar todo</span></button>
-    <button class="tb toggle" id="chainBtn" aria-pressed="false" title="Al seleccionar, resaltar la cadena completa de llamadas (Alt+L)">${icon('chain')}<span>Cadena completa</span></button>
-    <button class="tb toggle" id="crossBtn" aria-pressed="false" title="Mostrar flechas de funciones hacia los tipos que usan (Alt+T)">${icon('types')}<span>Tipos usados</span></button>
+    <button class="tb" id="collapseBtn" title="${t('Collapse or expand all blocks')} (C)">${icon('collapse')}<span id="collapseLabel">${t('Collapse all')}</span></button>
+    <button class="tb toggle" id="chainBtn" aria-pressed="false" title="${t('On selection, highlight the full call chain')} (Alt+L)">${icon('chain')}<span>${t('Full chain')}</span></button>
+    <button class="tb toggle" id="crossBtn" aria-pressed="false" title="${t('Show arrows from functions to the types they use')} (Alt+T)">${icon('types')}<span>${t('Used types')}</span></button>
     <span class="grow"></span>
-    <div id="legend" role="group" aria-label="Filtrar por tipo de bloque"></div>
+    <div id="legend" role="group" aria-label="${t('Filter by block kind')}"></div>
     <span class="sep"></span>
-    <button class="tb icon warn hidden" id="warn" title="Advertencias">${icon('warning')}</button>
-    <button class="tb icon" id="refreshBtn" title="Volver a analizar" aria-label="Volver a analizar">${icon('refresh')}</button>
-    <button class="tb icon toggle" id="detailsBtn" aria-pressed="false" title="Mostrar u ocultar el panel de detalles (Alt+D)" aria-label="Panel de detalles">${icon('sidebar')}</button>
+    <button class="tb icon warn hidden" id="warn" title="${t('Warnings')}">${icon('warning')}</button>
+    <button class="tb icon" id="refreshBtn" title="${t('Analyze again')}" aria-label="${t('Analyze again')}">${icon('refresh')}</button>
+    <button class="tb icon toggle" id="detailsBtn" aria-pressed="false" title="${t('Show or hide the details panel')} (Alt+D)" aria-label="${t('Details panel')}">${icon('sidebar')}</button>
   </div>
   <div id="main">
-    <div id="viewport" tabindex="0" aria-label="Historia del código">
+    <div id="viewport" tabindex="0" aria-label="${t('Code story')}">
       <div id="world"><svg id="edges" xmlns="http://www.w3.org/2000/svg"></svg></div>
       <div id="find" class="find hidden" role="search">
         <div class="find-input">
-          <input id="search" type="text" placeholder="Buscar bloque" spellcheck="false" aria-label="Buscar bloque" />
-          <button class="opt" id="inCodeBtn" aria-pressed="false" title="Buscar también dentro del código (Alt+B)">{ }</button>
+          <input id="search" type="text" placeholder="${t('Find block')}" spellcheck="false" aria-label="${t('Find block')}" />
+          <button class="opt" id="inCodeBtn" aria-pressed="false" title="${t('Also search inside the code')} (Alt+B)">{ }</button>
         </div>
-        <span class="count" id="searchCount">Sin búsqueda</span>
-        <button class="tb icon" id="prevMatch" title="Coincidencia anterior (Shift+Enter)" aria-label="Anterior">${icon('up')}</button>
-        <button class="tb icon" id="nextMatch" title="Coincidencia siguiente (Enter)" aria-label="Siguiente">${icon('down')}</button>
-        <button class="tb icon" id="closeFind" title="Cerrar (Escape)" aria-label="Cerrar búsqueda">${icon('close')}</button>
+        <span class="count" id="searchCount">${t('No search')}</span>
+        <button class="tb icon" id="prevMatch" title="${t('Previous match')} (Shift+Enter)" aria-label="${t('Previous')}">${icon('up')}</button>
+        <button class="tb icon" id="nextMatch" title="${t('Next match')} (Enter)" aria-label="${t('Next')}">${icon('down')}</button>
+        <button class="tb icon" id="closeFind" title="${t('Close')} (Escape)" aria-label="${t('Close search')}">${icon('close')}</button>
       </div>
-      <div id="minimap" aria-label="Minimapa"><div id="miniInner"></div><div id="miniView"></div></div>
-      <div id="navHint">${icon('move', 12)}<span>Arrastra para moverte · Ctrl+rueda para zoom</span></div>
+      <div id="minimap" aria-label="${t('Minimap')}"><div id="miniInner"></div><div id="miniView"></div></div>
+      <div id="navHint">${icon('move', 12)}<span>${t('Drag to move · Ctrl+wheel to zoom')}</span></div>
       <div id="empty" class="hidden">
-        <div class="big">Analizando…</div>
-        <div>Soporta TypeScript, JavaScript, C# y Python.</div>
+        <div class="big">${t('Analyzing…')}</div>
       </div>
       <span id="measure" aria-hidden="true">MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM</span>
     </div>
-    <aside id="details" aria-label="Detalles del bloque"></aside>
+    <aside id="details" aria-label="${t('Block details')}"></aside>
   </div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <div id="paste" class="hidden">
     <div class="box">
       <div class="bar">
-        <b>Pegar código</b>
+        <b>${t('Paste code')}</b>
         <span class="grow" style="flex:1"></span>
-        <label>Lenguaje
+        <label>${t('Language')}
           <select id="pasteLang">
-            <option value="auto">Detectar</option>
+            <option value="auto">${t('Detect')}</option>
             ${LANGUAGE_IDS.map((l) => `<option value="${l}">${LANGUAGES[l].name}</option>`).join('')}
           </select>
         </label>
       </div>
-      <textarea id="pasteText" spellcheck="false" placeholder="Pega aquí tu código… (Ctrl+Enter para analizar)"></textarea>
+      <textarea id="pasteText" spellcheck="false" placeholder="${t('Paste your code here… (Ctrl+Enter to analyze)')}"></textarea>
       <div class="bar">
-        <span style="flex:1;color:var(--muted)">Puedes pegar varios archivos seguidos; separa con una línea <code>// file: nombre.ts</code> para analizarlos como archivos distintos.</span>
-        <button class="btn" id="pasteCancel">Cancelar</button>
-        <button class="btn primary" id="pasteGo">Visualizar</button>
+        <span style="flex:1;color:var(--muted)">${t('You can paste several files in a row; separate them with a line {0} to analyze them as different files.', '<code>// file: name.ts</code>')}</span>
+        <button class="btn" id="pasteCancel">${t('Cancel')}</button>
+        <button class="btn primary" id="pasteGo">${t('Visualize')}</button>
       </div>
     </div>
   </div>
+  <script id="l10n" type="application/json">${bundleScriptJson(p.bundle ?? {})}</script>
   ${p.preScript ?? ''}
   ${p.scriptTag}
 </body>
