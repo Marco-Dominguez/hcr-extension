@@ -148,3 +148,7 @@ npm run package    # genera el .vsix
 ```
 
 Pulsa `F5` en VS Code para abrir una ventana de desarrollo con la carpeta `samples/`.
+
+### Publicar
+
+Sube `"version"` en package.json, haz push y crea un release en GitHub con la etiqueta `vX.Y.Z` (la misma versión). El flujo `.github/workflows/publish.yml` corre las pruebas, empaqueta y publica en el VS Code Marketplace (trusted publishing por OIDC, sin token) y en Open VSX (secreto `OVSX_PAT` del repositorio; sin él se salta), y adjunta el `.vsix` al release.

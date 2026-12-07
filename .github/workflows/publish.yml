@@ -1,0 +1,62 @@
+# Publica la extensión al crear un release en GitHub (etiqueta vX.Y.Z = "version" de package.json).
+#  - VS Code Marketplace: trusted publishing (OIDC), sin token guardado. La política del publisher
+#    marco-dominguez autoriza este archivo (publish.yml) del repositorio Marco-Dominguez/hcr-extension.
+#  - Open VSX: con el secreto OVSX_PAT; si no existe, ese paso se salta.
+#  - El .vsix queda adjunto al release.
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write # adjuntar el .vsix al release
+  id-token: write # token OIDC para el Marketplace
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: La etiqueta del release coincide con package.json
+        if: github.event_name == 'release'
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la versión $version de package.json"
+            exit 1
+          fi
+
+      - run: npm test
+
+      - name: Empaquetar
+        run: |
+          npm run package
+          echo "VSIX=$(ls *.vsix | head -n 1)" >> "$GITHUB_ENV"
+
+      - name: Publicar en VS Code Marketplace (OIDC)
+        run: npx vsce publish --oidc --packagePath "$VSIX"
+
+      - name: Publicar en Open VSX
+        if: env.OVSX_PAT != ''
+        run: |
+          npx --yes ovsx create-namespace marco-dominguez -p "$OVSX_PAT" || echo "El namespace ya existe"
+          npx --yes ovsx publish "$VSIX" -p "$OVSX_PAT"
+
+      - name: Adjuntar el .vsix al release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "$VSIX" --clobber
