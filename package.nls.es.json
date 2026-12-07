@@ -1,5 +1,5 @@
 {
-  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. TypeScript, JavaScript, C#, Python, Java, Go, PHP, Dart, Bash, PowerShell, GraphQL, Protobuf, Kotlin, Ruby, Rust, Elixir, Swift, SQL, Scala, C / C++, Lua, Objective-C, Groovy, R, VB.NET, F#, Haskell, Erlang, Perl, Zig, Julia, Solidity, Vue, Svelte, Astro, HTML, Razor, Blazor, Jinja y Twig.",
+  "description": "Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. Soporta más de 40 lenguajes.",
   "customEditor.displayName": "Historia horizontal (HRC)",
   "command.toggleView": "Alternar vista normal / historia horizontal",
   "command.visualizeFolder": "Visualizar carpeta como historia horizontal",

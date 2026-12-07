@@ -25,18 +25,18 @@ const setWhen = (item) => {
 };
 for (const list of Object.values(pkg.contributes.menus)) list.forEach(setWhen);
 pkg.contributes.keybindings.forEach(setWhen);
-// la descripción vive en package.nls.json (inglés) y package.nls.es.json (español)
+// la descripción vive en package.nls.json (inglés) y package.nls.es.json (español). Sin la lista de
+// lenguajes: el Marketplace rechaza como «suspicious content» los metadatos con listas largas de palabras clave.
 pkg.description = '%description%';
+const count = `${Math.floor(names.length / 10) * 10}+`;
 const nlsFiles = [
   [
     'package.nls.json',
-    'Visualize your code as a horizontal story: blocks ordered left to right by execution flow, with call arrows and relationships between data structures. ' +
-      names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + '.',
+    `Visualize your code as a horizontal story: blocks ordered left to right by execution flow, with call arrows and relationships between data structures. Supports ${count} languages.`,
   ],
   [
     'package.nls.es.json',
-    'Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. ' +
-      names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1] + '.',
+    `Visualiza tu código como una historia horizontal: bloques ordenados de izquierda a derecha según el flujo de ejecución, con flechas de llamadas y relaciones entre estructuras de datos. Soporta más de ${count.slice(0, -1)} lenguajes.`,
   ],
 ].map(([file, description]) => {
   const p = path.join(root, file);
@@ -44,8 +44,8 @@ const nlsFiles = [
   const next = JSON.stringify({ description, ...JSON.parse(prev), description }, null, 2) + '\n';
   return { file, p, prev, next };
 });
-const baseKeywords = ['call graph', 'code flow', 'visualization'];
-pkg.keywords = [...baseKeywords, ...Object.keys(langs.languages), ...Object.keys(langs.components)].slice(0, 30);
+// pocas palabras clave y descriptivas (las listas de lenguajes cuentan como relleno para el Marketplace)
+pkg.keywords = ['call graph', 'code flow', 'code visualization', 'code reader', 'call hierarchy', 'diagram', 'typescript', 'python', 'csharp', 'java'];
 
 const after = JSON.stringify(pkg, null, 2) + '\n';
 if (process.argv.includes('--check')) {

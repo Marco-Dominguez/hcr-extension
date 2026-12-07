@@ -1,5 +1,5 @@
 {
-  "description": "Visualize your code as a horizontal story: blocks ordered left to right by execution flow, with call arrows and relationships between data structures. TypeScript, JavaScript, C#, Python, Java, Go, PHP, Dart, Bash, PowerShell, GraphQL, Protobuf, Kotlin, Ruby, Rust, Elixir, Swift, SQL, Scala, C / C++, Lua, Objective-C, Groovy, R, VB.NET, F#, Haskell, Erlang, Perl, Zig, Julia, Solidity, Vue, Svelte, Astro, HTML, Razor, Blazor, Jinja and Twig.",
+  "description": "Visualize your code as a horizontal story: blocks ordered left to right by execution flow, with call arrows and relationships between data structures. Supports 40+ languages.",
   "customEditor.displayName": "Horizontal story (HCR)",
   "command.toggleView": "Toggle normal view / horizontal story",
   "command.visualizeFolder": "Visualize folder as a horizontal story",
