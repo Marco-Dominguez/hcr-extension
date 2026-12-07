@@ -3,7 +3,7 @@
   "displayName": "HCR – Horizontal Code Reader",
   "description": "%description%",
   "version": "0.1.0",
-  "publisher": "Marco Dominguez",
+  "publisher": "marco-dominguez",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
